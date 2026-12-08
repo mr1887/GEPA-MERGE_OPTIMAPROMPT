@@ -1,57 +1,40 @@
-# GEPA research artifact launcher
+# GEPA-MERGE / IFBench — Kaggle + Gemini
 
-This repository is a setup helper for the authors' official GEPA research artifact:
-https://github.com/gepa-ai/gepa-artifact
+This repository is a thin launcher/documentation layer. The experiment implementation, IFBench benchmark, GEPA and GEPA-MERGE optimizer are taken from the authors' official research artifact: https://github.com/gepa-ai/gepa-artifact
 
-It uses **only** `gepa-ai/gepa-artifact` as the experiment source. It does not use the unrelated `ChongZZZZ/GEPA_MERGE` repository.
+**Do not replace the official artifact with another GEPA-MERGE implementation.** The notebook clones the official repository at runtime and leaves its algorithm files unchanged.
 
-## Install on Ubuntu / WSL2
+## Recommended run environment
 
-```bash
-sudo apt update
-sudo apt install -y git curl build-essential
-git clone https://github.com/mr1887/GEPA-MERGE_OPTIMAPROMPT.git
-cd GEPA-MERGE_OPTIMAPROMPT
-bash scripts/setup.sh
-```
+Use Kaggle Notebook + Gemini API. API inference does not require a Kaggle GPU; enable Internet in notebook settings.
 
-The setup helper clones the official artifact into `gepa-artifact/`, runs its own `setup_gepa_repo.sh` (for the pinned DSPy and Arbor forks), and installs its dependencies with `uv sync`.
+1. Open [`kaggle/GEPA_MERGE_IFBench_Gemini.ipynb`](kaggle/GEPA_MERGE_IFBench_Gemini.ipynb) in Kaggle (upload/import this notebook).
+2. In Kaggle, open **Add-ons → Secrets** and create:
+   - `GEMINI_API_KEY`: your Google AI Studio key
+   - `WANDB_API_KEY`: your Weights & Biases key
+3. Enable Internet and run the notebook cells in order.
 
-## Activate and verify
+The notebook:
+- clones `gepa-ai/gepa-artifact`;
+- runs the artifact's own dependency setup;
+- installs LiteLLM for DSPy's Gemini provider;
+- creates a separate `run_experiments_gemini.py` compatibility copy which removes only the old OpenAI environment-variable guard; the upstream `run_experiments.py` remains untouched;
+- checks imports, benchmark/optimizer indices, and Gemini connectivity.
 
-```bash
-cd gepa-artifact
-source .venv/bin/activate
-python --version
-which python
-```
+It intentionally stops before launching paid optimization runs.
 
-From the launcher root, you can also run the validation script:
+## Important experimental dependency
 
-```bash
-bash scripts/check_setup.sh
-```
+In the official `scripts/experiment_configs.py`, GEPA-MERGE is configured to reuse cache from `MIPROv2-Heavy` and derive its metric-call budget from that optimizer. Therefore GEPA-MERGE is not a standalone first run. Plan a controlled Baseline → MIPROv2-Heavy → GEPA-MERGE sequence with consistent benchmark/program/model/seed, and inspect the generated run paths and cache behavior before spending API quota.
 
-It checks that the official checkout, virtual environment, core imports, and GEPA-MERGE experiment configuration are present. It does not launch an experiment or validate API credentials.
+A `--dry_run` reduces the benchmark splits to two examples but still executes model calls; it is not a zero-cost syntax check.
 
-## Official experiment workflow
+## Credentials and cost
 
-From inside `gepa-artifact/`, follow that repository's README and `scripts/experiment_configs.py`. Its documented command generation is:
+Never commit API keys. Use Kaggle Secrets, not notebook literals or Git-tracked `.env` files. Gemini usage may incur charges after free quota; check current Google AI Studio model availability, quota and pricing before running. W&B may have its own account/usage limits.
 
-```bash
-uv run python -m scripts.generate_launch_commands > launch_commands
-```
+## Other files
 
-Inspect the generated commands before running anything; the default grid can generate many experiments.
-
-## Credentials, models, and cost
-
-The official artifact README documents `OPENAI_API_KEY` and `WANDB_API_KEY` for experiment execution. The selected model configuration determines whether inference uses an API or local Arbor. Check the exact configuration and available hardware/quota before launching. Setup success does not mean the experiment is free or that it has completed successfully.
-
-Never commit API keys, `.env` files, experiment outputs, or private datasets.
-
-## Scope
-
-- The official artifact is the source of experiment code and dependencies.
-- This repository is only a thin installer/validator; it is not itself a standalone IFBench runner.
-- Older root-level `gepa/` and `utils_ifbench/` code in this repository is not used by the official-artifact setup path. Do not import it when reproducing the official artifact.
+- `scripts/setup.sh`, `scripts/check_setup.sh`: legacy Ubuntu/WSL setup and validation helpers.
+- `RUN_GUIDE.md`: Vietnamese Kaggle workflow.
+- Root-level legacy `gepa/` and `utils_ifbench/` directories are not used by the Kaggle notebook; they are retained and not imported.
