@@ -1,83 +1,74 @@
 # Hướng dẫn chạy GEPA-MERGE + IFBench bằng Gemini API
 
-## 1. Chuẩn bị môi trường WSL Ubuntu
+## 1. Môi trường
 
-Đứng tại thư mục gốc repo `GEPA-MERGE_OPTIMAPROMPT`:
+Từ thư mục gốc repo trong WSL Ubuntu:
 
 ```bash
 source .venv/bin/activate
 python --version
 ```
 
-Yêu cầu Python 3.11 và artifact chính thức đã được clone tại `gepa-artifact/`. Nếu chưa có, chạy:
-
+Yêu cầu Python 3.11 và artifact chính thức tại `gepa-artifact/`. Nếu chưa có:
 ```bash
 bash scripts/setup.sh
-```
-
-Cài LiteLLM trong đúng virtual environment:
-
-```bash
 python -m pip install litellm
 ```
 
-## 2. Cấu hình Gemini API
+## 2. Lưu Gemini API key an toàn
 
-Trong terminal, đặt key dưới dạng biến môi trường (không đưa key vào file code, GitHub hoặc tin nhắn):
+Khuyến nghị lưu biến môi trường trong file `~/.bashrc` của user Ubuntu/WSL, KHÔNG lưu trong repo, file Python, `.env` chưa được ignore, hoặc GitHub.
 
+Mở file:
 ```bash
-export GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
+nano ~/.bashrc
 ```
 
-Bạn đã kiểm tra thành công Gemini qua DSPy với model `gemini/gemini-3.5-flash-lite`. Runner dùng model đó mặc định. Không cần `OPENAI_API_KEY` hoặc `WANDB_API_KEY` vì runner tắt W&B.
+Thêm dòng sau ở cuối file, thay phần placeholder bằng key thật:
+```bash
+export GEMINI_API_KEY="YOUR_REAL_GEMINI_API_KEY"
+```
 
-## 3. Chạy pilot GEPA-MERGE
+Lưu nano: Ctrl+O, Enter, Ctrl+X. Nạp lại:
+```bash
+source ~/.bashrc
+```
 
-Từ thư mục gốc repo:
+Kiểm tra chỉ xem key đã được nạp hay chưa (không in key ra màn hình):
+```bash
+if [ -n "$GEMINI_API_KEY" ]; then echo "GEMINI_API_KEY is set"; else echo "GEMINI_API_KEY is missing"; fi
+```
+
+Nếu key từng bị commit hoặc gửi công khai, hãy thu hồi key đó trên Google AI Studio và tạo key mới. Không gửi key cho ChatGPT.
+
+## 3. Cập nhật code và chạy pilot
 
 ```bash
+git fetch origin
+git checkout gemini-gepa-merge-runner
+git pull origin gemini-gepa-merge-runner
+source .venv/bin/activate
 python scripts/run_ifbench_gepa_merge_gemini.py
 ```
 
-Mặc định:
+Runner mặc định dùng:
 - IFBench, chương trình hai giai đoạn `IFBenchCoT2StageProgram`;
 - model `gemini/gemini-3.5-flash-lite`;
-- train 12 mẫu, validation 12 mẫu, test 12 mẫu;
-- `num_iters=10`;
-- `use_merge=True`, tối đa 5 lần thử merge;
-- 1 thread để hạn chế gọi API đồng thời.
+- 12 train, 12 validation, 12 test;
+- GEPA-MERGE bật, tối đa 5 lần thử merge;
+- hard cap 300 metric calls để tránh vòng lặp kéo dài khi prediction lỗi;
+- JSONAdapter để tránh lỗi parse delimiter đã gặp với ChatAdapter;
+- 1 thread, W&B tắt.
 
-Có thể thay đổi quy mô:
-
+Có thể giảm ngân sách khi kiểm tra:
 ```bash
-python scripts/run_ifbench_gepa_merge_gemini.py --train-size 12 --val-size 12 --test-size 12 --iters 10
+python scripts/run_ifbench_gepa_merge_gemini.py --max-metric-calls 60
 ```
 
-Validation cần tối thiểu 5 mẫu vì code GEPA-MERGE chọn tối đa 5 mẫu để đánh giá chương trình đã merge. Train cần ít nhất 3 mẫu vì mỗi bước GEPA lấy 3 ví dụ.
+## 4. Kết quả
 
-## 4. Kết quả nằm ở đâu?
+Mỗi lần chạy tạo thư mục riêng dưới `results/`, gồm `config.json`, `run_log.log`, `run_log_stderr.log`, `metric_logs/`, `optimized_program/` và `summary.json` nếu chạy đến bước đánh giá test.
 
-Mỗi lần chạy tạo thư mục riêng dưới `results/`, gồm:
-- `config.json`: cấu hình thực nghiệm;
-- `run_log.log`: log thuật toán;
-- `run_log_stderr.log`: lỗi;
-- `metric_logs/`: metric log;
-- `optimized_program/`: chương trình tốt nhất được lưu;
-- `summary.json`: điểm test và usage nếu API trả về.
+## 5. Phạm vi
 
-## 5. Phạm vi và giới hạn phải ghi rõ
-
-Đây là **pilot nhỏ để kiểm tra thuật toán GEPA-MERGE chính thức hoạt động trên IFBench với Gemini**, không phải tái lập đầy đủ thí nghiệm trong bài báo. Runner import trực tiếp `GEPA`, IFBench program, feedback map và metric từ `gepa-ai/gepa-artifact`; không sửa thuật toán gốc.
-
-Khác biệt có chủ đích so với experiment orchestration gốc:
-- Không chạy Baseline và MIPROv2-Heavy trước.
-- Không dùng cache do MIPROv2-Heavy tạo ra.
-- Không dùng ngân sách metric-call 3593 của cấu hình gốc.
-- Dùng giới hạn `num_iters` và các tập con nhỏ để giảm thời gian/chi phí.
-- W&B bị tắt.
-
-Do đó, không trình bày kết quả pilot này như kết quả benchmark đầy đủ hoặc so sánh trực tiếp với số liệu trong paper. Ngoài ra, bật merge không đảm bảo trong 10 vòng chắc chắn sẽ có một phép merge thành công; cần kiểm tra `run_log.log` để xác nhận merge có thực sự được gọi hay không.
-
-## 6. Nếu gặp lỗi
-
-Gửi lại toàn bộ traceback (che API key). Không gửi giá trị `GEMINI_API_KEY`. Nếu lỗi liên quan model, thử kiểm tra lại model ID và quota trong Google AI Studio trước khi đổi code.
+Đây là pilot nhỏ dùng trực tiếp GEPA, IFBench program, feedback map và metric từ `gepa-ai/gepa-artifact`; không phải tái lập đầy đủ thí nghiệm trong paper. Không chạy Baseline/MIPROv2-Heavy, không dùng cache MIPROv2 và không dùng cấu hình metric-call budget gốc. Không so sánh trực tiếp điểm pilot với kết quả paper.
