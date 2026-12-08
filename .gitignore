@@ -6,7 +6,7 @@ upstream-gepa-merge/
 gepa-artifact/
 .env
 launch_commands
-
+.env.example
 runs/
 *.log
 .DS_Store
