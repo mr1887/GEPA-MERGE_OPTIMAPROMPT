@@ -3,8 +3,7 @@
 
 This launcher imports the optimizer, benchmark, program and metric directly from
 gepa-ai/gepa-artifact. It does not copy or modify the GEPA implementation.
-It intentionally does not reproduce the paper's full MIPROv2 cache/budget
-orchestration; it is a low-cost pilot to verify the official GEPA-MERGE loop.
+This is a bounded pilot, not a full reproduction of the paper's MIPROv2 setup.
 """
 from __future__ import annotations
 
@@ -17,7 +16,6 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 ARTIFACT = ROOT / "gepa-artifact"
 RESULTS = ROOT / "results"
@@ -26,8 +24,8 @@ RESULTS = ROOT / "results"
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--model", default="gemini/gemini-3.5-flash-lite")
-    p.add_argument("--iters", type=int, default=10,
-                   help="GEPA full-dataset evaluation iterations (not raw API calls).")
+    p.add_argument("--max-metric-calls", type=int, default=300,
+                   help="Hard budget; prevents endless invalid-prediction loops.")
     p.add_argument("--train-size", type=int, default=12)
     p.add_argument("--val-size", type=int, default=12)
     p.add_argument("--test-size", type=int, default=12)
@@ -42,19 +40,16 @@ def parse_args():
 def main():
     args = parse_args()
     if not (ARTIFACT / "gepa_artifact" / "gepa" / "gepa.py").is_file():
-        raise SystemExit(
-            f"Official artifact not found at {ARTIFACT}. Run scripts/setup.sh first."
-        )
+        raise SystemExit(f"Official artifact not found at {ARTIFACT}. Run scripts/setup.sh first.")
     if not os.environ.get("GEMINI_API_KEY"):
         raise SystemExit(
-            "GEMINI_API_KEY is missing. Set it in this terminal; never paste it into the script."
+            "GEMINI_API_KEY is missing. Set it in ~/.bashrc or this terminal; do not put it in code."
         )
-    if min(args.iters, args.train_size, args.val_size, args.test_size) < 1:
-        raise SystemExit("iters and all dataset sizes must be positive.")
+    if min(args.max_metric_calls, args.train_size, args.val_size, args.test_size) < 1:
+        raise SystemExit("Metric-call budget and dataset sizes must be positive.")
     if args.val_size < 5:
-        raise SystemExit("val-size must be at least 5 because GEPA-MERGE samples up to 5 validation examples.")
+        raise SystemExit("val-size must be at least 5 for GEPA-MERGE.")
 
-    # Import the unmodified official artifact.
     sys.path.insert(0, str(ARTIFACT))
     os.chdir(ARTIFACT)
 
@@ -65,21 +60,18 @@ def main():
     from gepa_artifact.utils.capture_stream_logger import Logger
     from gepa_artifact.utils.metric_logger import MetricWithLogger, CounterWithLock
 
-    # Gemini Flash Lite may reject sampling parameters sent by older DSPy/LiteLLM
-    # combinations. drop_params lets LiteLLM omit unsupported optional parameters.
     litellm.drop_params = True
-
     random.seed(args.seed)
+
     meta = ifbench_metas[0]
     benchmark = meta.benchmark()
     trainset = benchmark.train_set[:args.train_size]
     valset = benchmark.val_set[:args.val_size]
     testset = benchmark.test_set[:args.test_size]
-
     if len(trainset) < 3:
-        raise SystemExit("train-size must be at least 3 for the GEPA training minibatch.")
+        raise SystemExit("train-size must be at least 3.")
     if len(valset) < 5:
-        raise SystemExit("The validation split must contain at least 5 examples for merge evaluation.")
+        raise SystemExit("Validation split must contain at least 5 examples.")
 
     lm = dspy.LM(
         model=args.model,
@@ -88,9 +80,7 @@ def main():
         num_retries=2,
         cache=False,
     )
-    # Gemini sometimes emits a second reasoning block instead of the required
-    # response field when using DSPy's default ChatAdapter. JSONAdapter asks for
-    # structured JSON fields and avoids the delimiter-based parse failure.
+    # JSONAdapter avoids ChatAdapter's delimiter parsing issue observed with Gemini.
     dspy.configure(lm=lm, adapter=dspy.JSONAdapter())
 
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -100,13 +90,12 @@ def main():
     run_dir = run_dir.resolve()
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    # Use a fresh copy of the official two-stage IFBench program.
     student = copy.deepcopy(meta.program[0])
     feedback_map = meta.feedback_fn_maps[0]
     required_predictors = {name for name, _ in student.named_predictors()}
     missing = required_predictors - set(feedback_map)
     if missing:
-        raise RuntimeError(f"Official IFBench feedback map is missing predictors: {sorted(missing)}")
+        raise RuntimeError(f"IFBench feedback map missing predictors: {sorted(missing)}")
 
     config = {
         "benchmark": "IFBench",
@@ -116,7 +105,7 @@ def main():
         "model": args.model,
         "adapter": "JSONAdapter",
         "seed": args.seed,
-        "num_iters": args.iters,
+        "max_metric_calls": args.max_metric_calls,
         "use_merge": True,
         "max_merge_invocations": args.max_merge_invocations,
         "set_for_merge_minibatch": "val",
@@ -124,11 +113,10 @@ def main():
         "train_size": len(trainset),
         "validation_size": len(valset),
         "test_size": len(testset),
-        "note": "Small pilot; does not reproduce official MIPROv2 cache reuse or metric-call budget.",
+        "note": "Bounded pilot; not a full reproduction of MIPROv2 cache/budget orchestration.",
     }
     (run_dir / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
-
-    print("Starting official GEPA-MERGE pilot")
+    print("Starting bounded official GEPA-MERGE pilot")
     print(json.dumps(config, indent=2))
     print(f"Output directory: {run_dir}")
 
@@ -141,6 +129,8 @@ def main():
             train_dataset=trainset,
             val_dataset=valset,
             test_dataset=testset,
+            log_trace=True,
+            log_example=True,
             log_prediction=True,
         ) as logged_metric:
             optimizer = GEPA(
@@ -151,7 +141,8 @@ def main():
                 run_dir=str(run_dir),
                 run_linearized_gepa=False,
                 num_threads=args.num_threads,
-                num_iters=args.iters,
+                num_iters=None,
+                max_metric_calls=args.max_metric_calls,
                 seed=args.seed,
                 use_merge=True,
                 max_merge_invocations=args.max_merge_invocations,
@@ -159,15 +150,10 @@ def main():
                 set_for_merge_minibatch="val",
                 track_scores_on="val",
                 use_wandb=False,
+                add_format_failure_as_feedback=True,
             )
+            best_program = optimizer.compile(student=student, trainset=trainset, valset=valset)
 
-            best_program = optimizer.compile(
-                student=student,
-                trainset=trainset,
-                valset=valset,
-            )
-
-            # Held-out evaluation is performed only after optimization.
             test_evaluator = dspy.Evaluate(
                 devset=testset,
                 metric=logged_metric,
@@ -202,10 +188,10 @@ def main():
             logger.log("Final held-out test score:", test_score)
             logger.log("Model usage:", usage)
 
-    print("\nPILOT COMPLETED")
+    print("\\nPILOT COMPLETED")
     print(f"Test score: {test_score}")
     print(f"Results: {run_dir}")
-    print("Inspect run_log.log, summary.json, metric_logs/, and optimized_program/.")
+    print("Inspect run_log.log, run_log_stderr.log, metric_logs/, and summary.json.")
 
 
 if __name__ == "__main__":
