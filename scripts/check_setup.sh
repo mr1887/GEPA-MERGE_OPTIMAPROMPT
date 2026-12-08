@@ -15,12 +15,17 @@ echo "Python:"
 "$PYTHON" --version
 echo
 echo "Checking core imports..."
-"$PYTHON" - <<'PY'
+
+# Run from the artifact root so Python can resolve the local gepa_artifact package.
+(
+  cd "$ARTIFACT_DIR"
+  "$PYTHON" - <<'PY'
 import dspy
 from gepa_artifact.gepa.gepa import GEPA
 print("dspy:", getattr(dspy, "__version__", "installed"))
 print("GEPA import: OK")
 PY
+)
 
 echo
 echo "Checking experiment configuration..."
