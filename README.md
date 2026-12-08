@@ -1,62 +1,44 @@
-# GEPA-MERGE IFBench Runner
+# GEPA research artifact launcher
 
-This repository contains a reproducible launcher for the upstream **GEPA-Merge** implementation.
+This repository is a small setup helper for the authors' official **GEPA code artifact**:
+https://github.com/gepa-ai/gepa-artifact
 
-The actual algorithm is maintained upstream at:
-- https://github.com/ChongZZZZ/GEPA_MERGE
+It does **not** use the unrelated `ChongZZZZ/GEPA_MERGE` repository. The official artifact contains the GEPA paper reproduction code and, in its experiment configuration, a GEPA-MERGE optimizer entry. It also includes the original benchmark/experiment infrastructure.
 
-This repository does not reimplement or modify the algorithm. It clones the upstream repository, installs its pinned environment, and provides a small IFBench smoke-run command.
-
-## Requirements
-
-- Ubuntu 22.04/24.04 or Ubuntu on WSL2
-- Git, curl, Python tooling (the setup script installs `uv` if missing)
-- An API key and a model supported by LiteLLM/DSPy
-- Internet access for cloning and benchmark/dependency downloads
-
-**Cost warning:** the upstream README estimates roughly US$0.50–$1 for its own smoke check with a paid OpenAI model. This launcher uses a much smaller metric-call budget, but that does not guarantee zero cost. Use only a provider/model whose current quota and pricing you have checked. Never commit API keys.
-
-## Quick start
+## Install on Ubuntu / WSL2
 
 ```bash
 git clone https://github.com/mr1887/GEPA-MERGE_OPTIMAPROMPT.git
 cd GEPA-MERGE_OPTIMAPROMPT
 bash scripts/setup.sh
-cp env.example .env
-nano .env
 ```
 
-Edit `.env` with your provider key and model. Then load it and run:
+The setup helper clones `gepa-ai/gepa-artifact` into `gepa-artifact/`, runs the artifact's own `setup_gepa_repo.sh` (which clones its specified DSPy and Arbor forks), then runs `uv sync`.
+
+## Activate the virtual environment
 
 ```bash
-set -a
-source .env
-set +a
-bash scripts/run_ifbench_smoke.sh
+cd gepa-artifact
+source .venv/bin/activate
+python --version
+which python
 ```
 
-The smoke run uses IFBench, a small train/validation subset, 40 metric calls, the original merge algorithm, and immediate merge start. It is a wiring check, not a paper-quality reproduction or a statistically meaningful result.
+To leave the environment: `deactivate`.
 
-## Full run
+## Official experiment workflow
 
-After the smoke run succeeds, you can increase the budget and data sizes:
+Follow the artifact's README and `scripts/experiment_configs.py`. Its documented command generation is:
 
 ```bash
-MAX_METRIC_CALLS=400 TRAIN_SIZE=30 VAL_SIZE=20 bash scripts/run_ifbench.sh
+uv run python -m scripts.generate_launch_commands > launch_commands
 ```
 
-This is still a reduced experiment. For paper-exact settings, consult the upstream README and experiment scripts.
+The generated commands use the artifact's configured benchmark/optimizer/model grid. The official README says experiment execution requires `OPENAI_API_KEY` and `WANDB_API_KEY`; Arbor is used for local inference and GRPO training. Check the artifact documentation and the selected configuration before launching. This project does not claim the experiments are free or that they have been run successfully on your machine.
 
-## Outputs
+## Important
 
-Run artifacts are written under `upstream-gepa-merge/runs/`. Each run has its own directory and logs. Do not commit result files or secrets unless you intentionally want to publish them.
-
-## Troubleshooting
-
-- `Missing API key`: set the key required by your provider in `.env`.
-- `model/provider not found`: use the exact LiteLLM model identifier and matching provider key.
-- `429 / quota exceeded`: the provider's free quota is exhausted or rate-limited; wait or use another legitimately free quota. Do not assume retries are free.
-- `dataset/dependency download failed`: check network access and rerun the setup script.
-- `No such file or directory`: run scripts from this repository root; the scripts resolve paths automatically.
-
-Upstream implementation and scientific methodology remain authoritative. This launcher only automates setup and a conservative IFBench smoke run.
+- Official source: `gepa-ai/gepa-artifact` only.
+- The artifact is a research reproduction codebase, not the main GEPA library.
+- Its README documents Python/uv setup, benchmark data acquisition, API credentials and experiment command generation.
+- Do not commit API keys, `.env` files, run outputs or downloaded private datasets.
