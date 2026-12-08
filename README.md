@@ -22,7 +22,7 @@ This repository does not reimplement or modify the algorithm. It clones the upst
 git clone https://github.com/mr1887/GEPA-MERGE_OPTIMAPROMPT.git
 cd GEPA-MERGE_OPTIMAPROMPT
 bash scripts/setup.sh
-cp .env.example .env
+cp env.example .env
 nano .env
 ```
 
