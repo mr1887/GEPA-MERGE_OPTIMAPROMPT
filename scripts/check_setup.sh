@@ -3,20 +3,18 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ARTIFACT_DIR="${1:-$ROOT/gepa-artifact}"
-PYTHON="$ARTIFACT_DIR/.venv/bin/python"
+PYTHON="$ROOT/.venv/bin/python"
 
 fail() { echo "CHECK FAILED: $*" >&2; exit 1; }
 
 [ -d "$ARTIFACT_DIR/.git" ] || fail "Official gepa-ai/gepa-artifact checkout not found at: $ARTIFACT_DIR"
 [ -f "$ARTIFACT_DIR/pyproject.toml" ] || fail "Artifact pyproject.toml is missing."
-[ -x "$PYTHON" ] || fail "Virtual environment not found. Run: cd \"$ARTIFACT_DIR\" && uv sync"
+[ -x "$PYTHON" ] || fail "Root virtual environment not found at $ROOT/.venv. Run: bash scripts/setup.sh"
 
 echo "Python:"
 "$PYTHON" --version
 echo
 echo "Checking core imports..."
-
-# Run from the artifact root so Python can resolve the local gepa_artifact package.
 (
   cd "$ARTIFACT_DIR"
   "$PYTHON" - <<'PY'
