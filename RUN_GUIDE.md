@@ -1,8 +1,8 @@
-# Hướng dẫn cài đặt và bật môi trường ảo trên Ubuntu WSL2
+# Hướng dẫn cài đặt và kiểm tra GEPA trên Ubuntu WSL2
 
-## 1. Cài đặt repo chính thức
+## 1. Cài đặt
 
-Từ thư mục launcher:
+Từ thư mục gốc của repository launcher:
 
 ```bash
 sudo apt update
@@ -10,83 +10,67 @@ sudo apt install -y git curl build-essential
 bash scripts/setup.sh
 ```
 
-Script chỉ clone repo chính thức `https://github.com/gepa-ai/gepa-artifact.git`, sau đó chạy setup của chính repo đó và `uv sync`. Nó không clone repo của ChongZZZZ.
+Script sẽ clone repo chính thức `gepa-ai/gepa-artifact` vào thư mục `gepa-artifact/`, chạy script setup của repo đó và cài dependency bằng `uv sync`. Không sử dụng repo của ChongZZZZ.
 
 ## 2. Bật môi trường ảo
-
-Sau khi setup hoàn tất:
 
 ```bash
 cd gepa-artifact
 source .venv/bin/activate
 ```
 
-Nếu bật thành công, đầu dòng terminal thường xuất hiện tên môi trường như `(.venv)`.
-
-Kiểm tra Python đang dùng:
+Kiểm tra:
 
 ```bash
 which python
 python --version
 ```
 
-Đường dẫn `which python` nên trỏ vào thư mục:
+Đường dẫn Python phải trỏ vào `gepa-artifact/.venv/bin/python`.
 
-```
-.../GEPA-MERGE_OPTIMAPROMPT/gepa-artifact/.venv/bin/python
-```
-
-Thoát môi trường ảo:
+Thoát môi trường:
 
 ```bash
 deactivate
 ```
 
-Lần sau mở Ubuntu/WSL lại, không cần cài lại. Chỉ cần:
+## 3. Kiểm tra repo và dependency
+
+Quay về thư mục gốc launcher:
 
 ```bash
-cd ~/GEPA-MERGE_OPTIMAPROMPT/gepa-artifact
+cd ..
+bash scripts/check_setup.sh
+```
+
+Script kiểm tra:
+- Đã clone artifact chính thức;
+- Đã tạo môi trường ảo;
+- Import được `dspy` và lớp `GEPA` của artifact;
+- Có cấu hình optimizer `GEPA-MERGE`;
+- Có script sinh lệnh thí nghiệm.
+
+Nếu kiểm tra thành công, script in `Environment check passed`. Đây chỉ là kiểm tra môi trường, chưa chạy benchmark và chưa kiểm tra API key.
+
+## 4. Sinh danh sách lệnh thí nghiệm
+
+Vào thư mục artifact:
+
+```bash
+cd gepa-artifact
 source .venv/bin/activate
-```
-
-Thay đường dẫn nếu bạn clone repo ở vị trí khác.
-
-## 3. Tạo danh sách lệnh thí nghiệm theo README chính thức
-
-Trong thư mục `gepa-artifact` và khi môi trường đã bật:
-
-```bash
 uv run python -m scripts.generate_launch_commands > launch_commands
-```
-
-Xem các lệnh đã sinh:
-
-```bash
 head -n 5 launch_commands
 ```
 
-Đọc README chính thức và `scripts/experiment_configs.py` trước khi chạy các lệnh này. Cấu hình mặc định tạo nhiều tổ hợp benchmark, optimizer và model; không nên chạy toàn bộ ngay.
+Không chạy toàn bộ danh sách ngay. Cần chọn đúng benchmark, optimizer và model config trước.
 
-## 4. API key và chi phí
+## 5. API key và chi phí
 
-README của artifact yêu cầu `OPENAI_API_KEY` và `WANDB_API_KEY` khi thực thi thí nghiệm. Arbor được dùng cho local inference và GRPO training. Một số cấu hình dùng API model; chi phí phụ thuộc model và số lần gọi. Kiểm tra cấu hình và quota trước khi chạy.
+README của artifact chính thức nêu `OPENAI_API_KEY` và `WANDB_API_KEY` cho quá trình chạy thí nghiệm. Chi phí inference phụ thuộc model/config được chọn; local Arbor cũng cần tài nguyên phần cứng phù hợp.
 
-Không lưu API key trong Git. Có thể export biến trong terminal hiện tại:
+Không commit API key lên GitHub. Che key trước khi gửi ảnh hoặc log.
 
-```bash
-export OPENAI_API_KEY="..."
-export WANDB_API_KEY="..."
-```
+## 6. Lưu ý cấu trúc
 
-## 5. Nếu gặp lỗi
-
-Gửi nguyên traceback cuối cùng và kết quả của:
-
-```bash
-pwd
-which python
-python --version
-uv --version
-```
-
-Nhớ che API key trước khi gửi ảnh/log.
+Repository launcher có một số thư mục mã cũ ở root như `gepa/` và `utils_ifbench/`. Quy trình tái lập theo artifact chính thức không dùng các thư mục đó; mã và dependency dùng để chạy thí nghiệm nằm trong `gepa-artifact/`.
