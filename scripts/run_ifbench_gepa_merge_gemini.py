@@ -13,6 +13,8 @@ import json
 import os
 import random
 import sys
+import threading
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -31,10 +33,78 @@ def parse_args():
     p.add_argument("--test-size", type=int, default=12)
     p.add_argument("--max-merge-invocations", type=int, default=5)
     p.add_argument("--num-threads", type=int, default=1)
-    p.add_argument("--max-tokens", type=int, default=4096)
+    p.add_argument("--max-tokens", type=int, default=2048)
+    p.add_argument("--min-request-interval", type=float, default=6.0,
+                   help="Minimum seconds between outbound synchronous LiteLLM requests.")
+    p.add_argument("--max-429-retries", type=int, default=4,
+                   help="Additional retries after HTTP 429 / Gemini quota errors.")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--run-dir", default=None)
     return p.parse_args()
+
+
+class RequestRateLimiter:
+    """Serialize synchronous API request starts with a minimum time interval."""
+
+    def __init__(self, min_interval: float):
+        self.min_interval = max(0.0, min_interval)
+        self._lock = threading.Lock()
+        self._last_request_started = 0.0
+
+    def wait_turn(self):
+        # Hold the lock while waiting so concurrent callers cannot start together.
+        with self._lock:
+            now = time.monotonic()
+            wait_for = self.min_interval - (now - self._last_request_started)
+            if wait_for > 0:
+                time.sleep(wait_for)
+            self._last_request_started = time.monotonic()
+
+
+def is_rate_limit_error(exc: Exception) -> bool:
+    """Recognize LiteLLM/provider 429 and Gemini RESOURCE_EXHAUSTED errors."""
+    status = getattr(exc, "status_code", None)
+    response = getattr(exc, "response", None)
+    if status is None and response is not None:
+        status = getattr(response, "status_code", None)
+
+    message = str(exc).lower()
+    return (
+        status == 429
+        or "resource_exhausted" in message
+        or "rate_limit" in message
+        or "rate limit" in message
+        or "quota exceeded" in message
+        or "requests per minute" in message
+    )
+
+
+def install_gemini_rate_limiter(litellm, min_interval: float, max_429_retries: int):
+    """Rate-limit all synchronous LiteLLM chat-completion calls in this process."""
+    original_completion = litellm.completion
+    limiter = RequestRateLimiter(min_interval)
+
+    def rate_limited_completion(*call_args, **call_kwargs):
+        retries = max(0, max_429_retries)
+        for attempt in range(retries + 1):
+            limiter.wait_turn()
+            try:
+                return original_completion(*call_args, **call_kwargs)
+            except Exception as exc:
+                if not is_rate_limit_error(exc) or attempt >= retries:
+                    raise
+                # Conservative backoff: 15s, 30s, 45s, ...; the next attempt
+                # also passes through the request-start limiter.
+                delay = 15.0 * (attempt + 1)
+                print(
+                    f"[rate-limit] Gemini returned 429/quota error; "
+                    f"retry {attempt + 1}/{retries} in {delay:.0f}s: {exc}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                time.sleep(delay)
+
+    litellm.completion = rate_limited_completion
 
 
 def main():
@@ -61,6 +131,11 @@ def main():
     from gepa_artifact.utils.metric_logger import MetricWithLogger, CounterWithLock
 
     litellm.drop_params = True
+    install_gemini_rate_limiter(
+        litellm,
+        min_interval=args.min_request_interval,
+        max_429_retries=args.max_429_retries,
+    )
     random.seed(args.seed)
 
     meta = ifbench_metas[0]
@@ -77,7 +152,9 @@ def main():
         model=args.model,
         api_key=os.environ["GEMINI_API_KEY"],
         max_tokens=args.max_tokens,
-        num_retries=2,
+        # Retry policy is handled by the rate-limited wrapper above so that
+        # LiteLLM and this runner do not perform overlapping retry loops.
+        num_retries=0,
         cache=False,
     )
     # JSONAdapter avoids ChatAdapter's delimiter parsing issue observed with Gemini.
@@ -104,6 +181,8 @@ def main():
         "optimizer_source": "gepa-ai/gepa-artifact (official checkout)",
         "model": args.model,
         "adapter": "JSONAdapter",
+        "min_request_interval_seconds": args.min_request_interval,
+        "max_429_retries": args.max_429_retries,
         "seed": args.seed,
         "max_metric_calls": args.max_metric_calls,
         "use_merge": True,
