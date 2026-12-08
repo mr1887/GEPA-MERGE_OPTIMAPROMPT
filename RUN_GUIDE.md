@@ -1,76 +1,61 @@
-# Hướng dẫn cài đặt và kiểm tra GEPA trên Ubuntu WSL2
+# Hướng dẫn chạy GEPA-MERGE + IFBench trên Kaggle bằng Gemini API
 
-## 1. Cài đặt
+## Mục tiêu và nguyên tắc
 
-Từ thư mục gốc của repository launcher:
+- Môi trường chạy: Kaggle Notebook.
+- Mô hình inference: Gemini API qua DSPy.
+- Nguồn thuật toán và benchmark: duy nhất artifact chính thức `gepa-ai/gepa-artifact`.
+- Không sửa thuật toán GEPA/GEPA-MERGE, không dùng repo triển khai bên thứ ba.
 
-```bash
-sudo apt update
-sudo apt install -y git curl build-essential
-bash scripts/setup.sh
-```
+## 1. Chuẩn bị Kaggle
 
-Script sẽ clone repo chính thức `gepa-ai/gepa-artifact` vào thư mục `gepa-artifact/`, chạy script setup của repo đó và cài dependency bằng `uv sync`. Không sử dụng repo của ChongZZZZ.
+Mở file `kaggle/GEPA_MERGE_IFBench_Gemini.ipynb` trong Kaggle Notebook. Bật Internet.
 
-## 2. Bật môi trường ảo
+Trong **Add-ons → Secrets**, tạo hai secrets:
+- `GEMINI_API_KEY`: API key lấy từ Google AI Studio.
+- `WANDB_API_KEY`: API key của Weights & Biases.
 
-```bash
-cd gepa-artifact
-source .venv/bin/activate
-```
+Không dán API key trực tiếp vào notebook và không commit key lên GitHub.
 
-Kiểm tra:
+## 2. Chạy notebook theo thứ tự
 
-```bash
-which python
-python --version
-```
+Chạy từng cell từ trên xuống. Notebook sẽ:
+1. Đọc secrets từ Kaggle.
+2. Clone artifact chính thức.
+3. Chạy `setup_gepa_repo.sh` của tác giả.
+4. Cài dependencies theo `pyproject.toml` của artifact và LiteLLM để DSPy gọi Gemini.
+5. Tạo bản tương thích riêng `scripts/run_experiments_gemini.py`. Bản này chỉ bỏ kiểm tra biến môi trường OpenAI cũ; file nguồn `scripts/run_experiments.py` của tác giả không bị sửa.
+6. Kiểm tra import và in index benchmark/optimizer từ chính phiên bản artifact đã clone.
+7. Gửi một yêu cầu nhỏ để kiểm tra Gemini API. Cell này có gọi API nhưng không chạy benchmark.
 
-Đường dẫn Python phải trỏ vào `gepa-artifact/.venv/bin/python`.
+Nếu notebook dừng ở bước setup/import, xử lý lỗi trước khi tiếp tục. Không chạy toàn bộ experiment grid.
 
-Thoát môi trường:
+## 3. Cảnh báo quan trọng về thứ tự optimizer
 
-```bash
-deactivate
-```
+Trong cấu hình chính thức, GEPA-MERGE có:
+- `use_cache_from_opt="MIPROv2-Heavy"`;
+- `max_metric_calls_source_opt_name="MIPROv2-Heavy"`.
 
-## 3. Kiểm tra repo và dependency
+Vì vậy không thể mặc định chạy riêng GEPA-MERGE ngay từ đầu. Cần kiểm tra cơ chế cache và thực hiện theo chuỗi Baseline → MIPROv2-Heavy → GEPA-MERGE, cùng IFBench program, model và seed. Chưa chạy chuỗi này cho đến khi đã xác định giới hạn số lần gọi và chi phí.
 
-Quay về thư mục gốc launcher:
+## 4. Gemini model và chi phí
 
-```bash
-cd ..
-bash scripts/check_setup.sh
-```
+Notebook mặc định minh họa `gemini/gemini-2.5-flash`. Kiểm tra model còn khả dụng và bảng giá/quota hiện tại trong Google AI Studio trước khi dùng; thay model trong cell kiểm tra nếu cần. Dùng tên model cụ thể và ghi lại chính xác tên đó trong báo cáo.
 
-Script kiểm tra:
-- Đã clone artifact chính thức;
-- Đã tạo môi trường ảo;
-- Import được `dspy` và lớp `GEPA` của artifact;
-- Có cấu hình optimizer `GEPA-MERGE`;
-- Có script sinh lệnh thí nghiệm.
+Kaggle GPU không cần thiết cho inference qua Gemini API. API có thể tính phí sau khi hết quota miễn phí. W&B key cũng được artifact yêu cầu khi chạy experiment.
 
-Nếu kiểm tra thành công, script in `Environment check passed`. Đây chỉ là kiểm tra môi trường, chưa chạy benchmark và chưa kiểm tra API key.
+## 5. Dry-run không đồng nghĩa miễn phí
 
-## 4. Sinh danh sách lệnh thí nghiệm
+Trong artifact, `--dry_run` chỉ cắt train/validation/dev/test xuống tối đa hai ví dụ mỗi split. Pipeline vẫn gọi model và có thể phát sinh phí. Không xem đây là kiểm tra cú pháp miễn phí.
 
-Vào thư mục artifact:
+## 6. Ghi chép để tái lập
 
-```bash
-cd gepa-artifact
-source .venv/bin/activate
-uv run python -m scripts.generate_launch_commands > launch_commands
-head -n 5 launch_commands
-```
+Lưu lại:
+- commit/version artifact;
+- model ID và ngày chạy;
+- benchmark, program, optimizer, seed;
+- số mẫu mỗi split;
+- số lần gọi, token/chi phí nếu provider trả usage;
+- log, cache và kết quả từng optimizer.
 
-Không chạy toàn bộ danh sách ngay. Cần chọn đúng benchmark, optimizer và model config trước.
-
-## 5. API key và chi phí
-
-README của artifact chính thức nêu `OPENAI_API_KEY` và `WANDB_API_KEY` cho quá trình chạy thí nghiệm. Chi phí inference phụ thuộc model/config được chọn; local Arbor cũng cần tài nguyên phần cứng phù hợp.
-
-Không commit API key lên GitHub. Che key trước khi gửi ảnh hoặc log.
-
-## 6. Lưu ý cấu trúc
-
-Repository launcher có một số thư mục mã cũ ở root như `gepa/` và `utils_ifbench/`. Quy trình tái lập theo artifact chính thức không dùng các thư mục đó; mã và dependency dùng để chạy thí nghiệm nằm trong `gepa-artifact/`.
+Notebook hiện chỉ cài đặt, xác minh và kiểm tra kết nối Gemini; nó chưa tự khởi chạy thực nghiệm.
