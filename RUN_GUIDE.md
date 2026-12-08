@@ -1,51 +1,92 @@
-# Hướng dẫn chạy GEPA-Merge trên Ubuntu/WSL2
+# Hướng dẫn cài đặt và bật môi trường ảo trên Ubuntu WSL2
 
-## 1. Cài đặt
-Từ thư mục repo launcher:
+## 1. Cài đặt repo chính thức
+
+Từ thư mục launcher:
+
 ```bash
 sudo apt update
 sudo apt install -y git curl build-essential
 bash scripts/setup.sh
 ```
-Script clone repo thuật toán gốc vào `upstream-gepa-merge/` và chạy `experiments/setup.sh` của upstream. Cần internet, dung lượng và thời gian tải dependencies.
 
-## 2. Cấu hình API
-```bash
-cp env.example .env
-nano .env
-```
-Điền một API key và model ID được nhà cung cấp hỗ trợ. Ví dụ định dạng:
-```bash
-GEMINI_API_KEY=your_key_here
-MODEL=gemini/<model-id-supported-by-your-account>
-```
-Đây chỉ là ví dụ định dạng, không cam kết model ID còn hiệu lực hoặc tài khoản có free tier. Kiểm tra pricing/quota hiện tại. Nếu yêu cầu 0 USD tuyệt đối, chỉ chạy khi trang quản lý tài khoản xác nhận còn quota miễn phí. Không commit .env.
+Script chỉ clone repo chính thức `https://github.com/gepa-ai/gepa-artifact.git`, sau đó chạy setup của chính repo đó và `uv sync`. Nó không clone repo của ChongZZZZ.
 
-Nạp biến:
+## 2. Bật môi trường ảo
+
+Sau khi setup hoàn tất:
+
 ```bash
-set -a
-source .env
-set +a
+cd gepa-artifact
+source .venv/bin/activate
 ```
 
-## 3. Smoke test
-```bash
-bash scripts/run_ifbench_smoke.sh
-```
-Mặc định IFBench, train/validation 10/10, budget 40 metric calls, merge algorithm `original`, start `immediate`, tối đa 2 merge invocations. Đây chỉ là kiểm tra pipeline, không phải kết quả nghiên cứu có ý nghĩa thống kê. Số lần gọi LLM có thể lớn hơn metric-call budget do reflection/merge.
+Nếu bật thành công, đầu dòng terminal thường xuất hiện tên môi trường như `(.venv)`.
 
-## 4. Chạy thử lớn hơn
-```bash
-MAX_METRIC_CALLS=400 TRAIN_SIZE=30 VAL_SIZE=20 bash scripts/run_ifbench.sh
-```
-Thử biến thể:
-```bash
-MERGE_ALGORITHM=combine_all MERGE_START=score_plateau bash scripts/run_ifbench.sh
-MERGE_ALGORITHM=summarize_before MERGE_START=budget_proportional bash scripts/run_ifbench.sh
-```
-Các merge algorithm hợp lệ: `original`, `combine_all`, `summarize_before`.
+Kiểm tra Python đang dùng:
 
-## 5. Kết quả và giới hạn
-Artifacts: `upstream-gepa-merge/runs/<RUN_NAME>/`; log: `upstream-gepa-merge/runs/<RUN_NAME>.log`.
+```bash
+which python
+python --version
+```
 
-Repo này chỉ là launcher; thuật toán nằm trong `ChongZZZZ/GEPA_MERGE`. Setup chưa chứng minh run thành công trên máy của bạn. Không dùng smoke test để kết luận khoa học; cần baseline, protocol, nhiều seed và budget phù hợp. Khi gửi lỗi, che API key khỏi log/ảnh.
+Đường dẫn `which python` nên trỏ vào thư mục:
+
+```
+.../GEPA-MERGE_OPTIMAPROMPT/gepa-artifact/.venv/bin/python
+```
+
+Thoát môi trường ảo:
+
+```bash
+deactivate
+```
+
+Lần sau mở Ubuntu/WSL lại, không cần cài lại. Chỉ cần:
+
+```bash
+cd ~/GEPA-MERGE_OPTIMAPROMPT/gepa-artifact
+source .venv/bin/activate
+```
+
+Thay đường dẫn nếu bạn clone repo ở vị trí khác.
+
+## 3. Tạo danh sách lệnh thí nghiệm theo README chính thức
+
+Trong thư mục `gepa-artifact` và khi môi trường đã bật:
+
+```bash
+uv run python -m scripts.generate_launch_commands > launch_commands
+```
+
+Xem các lệnh đã sinh:
+
+```bash
+head -n 5 launch_commands
+```
+
+Đọc README chính thức và `scripts/experiment_configs.py` trước khi chạy các lệnh này. Cấu hình mặc định tạo nhiều tổ hợp benchmark, optimizer và model; không nên chạy toàn bộ ngay.
+
+## 4. API key và chi phí
+
+README của artifact yêu cầu `OPENAI_API_KEY` và `WANDB_API_KEY` khi thực thi thí nghiệm. Arbor được dùng cho local inference và GRPO training. Một số cấu hình dùng API model; chi phí phụ thuộc model và số lần gọi. Kiểm tra cấu hình và quota trước khi chạy.
+
+Không lưu API key trong Git. Có thể export biến trong terminal hiện tại:
+
+```bash
+export OPENAI_API_KEY="..."
+export WANDB_API_KEY="..."
+```
+
+## 5. Nếu gặp lỗi
+
+Gửi nguyên traceback cuối cùng và kết quả của:
+
+```bash
+pwd
+which python
+python --version
+uv --version
+```
+
+Nhớ che API key trước khi gửi ảnh/log.
