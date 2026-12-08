@@ -1,21 +1,23 @@
 # GEPA research artifact launcher
 
-This repository is a small setup helper for the authors' official **GEPA code artifact**:
+This repository is a setup helper for the authors' official GEPA research artifact:
 https://github.com/gepa-ai/gepa-artifact
 
-It does **not** use the unrelated `ChongZZZZ/GEPA_MERGE` repository. The official artifact contains the GEPA paper reproduction code and, in its experiment configuration, a GEPA-MERGE optimizer entry. It also includes the original benchmark/experiment infrastructure.
+It uses **only** `gepa-ai/gepa-artifact` as the experiment source. It does not use the unrelated `ChongZZZZ/GEPA_MERGE` repository.
 
 ## Install on Ubuntu / WSL2
 
 ```bash
+sudo apt update
+sudo apt install -y git curl build-essential
 git clone https://github.com/mr1887/GEPA-MERGE_OPTIMAPROMPT.git
 cd GEPA-MERGE_OPTIMAPROMPT
 bash scripts/setup.sh
 ```
 
-The setup helper clones `gepa-ai/gepa-artifact` into `gepa-artifact/`, runs the artifact's own `setup_gepa_repo.sh` (which clones its specified DSPy and Arbor forks), then runs `uv sync`.
+The setup helper clones the official artifact into `gepa-artifact/`, runs its own `setup_gepa_repo.sh` (for the pinned DSPy and Arbor forks), and installs its dependencies with `uv sync`.
 
-## Activate the virtual environment
+## Activate and verify
 
 ```bash
 cd gepa-artifact
@@ -24,21 +26,32 @@ python --version
 which python
 ```
 
-To leave the environment: `deactivate`.
+From the launcher root, you can also run the validation script:
+
+```bash
+bash scripts/check_setup.sh
+```
+
+It checks that the official checkout, virtual environment, core imports, and GEPA-MERGE experiment configuration are present. It does not launch an experiment or validate API credentials.
 
 ## Official experiment workflow
 
-Follow the artifact's README and `scripts/experiment_configs.py`. Its documented command generation is:
+From inside `gepa-artifact/`, follow that repository's README and `scripts/experiment_configs.py`. Its documented command generation is:
 
 ```bash
 uv run python -m scripts.generate_launch_commands > launch_commands
 ```
 
-The generated commands use the artifact's configured benchmark/optimizer/model grid. The official README says experiment execution requires `OPENAI_API_KEY` and `WANDB_API_KEY`; Arbor is used for local inference and GRPO training. Check the artifact documentation and the selected configuration before launching. This project does not claim the experiments are free or that they have been run successfully on your machine.
+Inspect the generated commands before running anything; the default grid can generate many experiments.
 
-## Important
+## Credentials, models, and cost
 
-- Official source: `gepa-ai/gepa-artifact` only.
-- The artifact is a research reproduction codebase, not the main GEPA library.
-- Its README documents Python/uv setup, benchmark data acquisition, API credentials and experiment command generation.
-- Do not commit API keys, `.env` files, run outputs or downloaded private datasets.
+The official artifact README documents `OPENAI_API_KEY` and `WANDB_API_KEY` for experiment execution. The selected model configuration determines whether inference uses an API or local Arbor. Check the exact configuration and available hardware/quota before launching. Setup success does not mean the experiment is free or that it has completed successfully.
+
+Never commit API keys, `.env` files, experiment outputs, or private datasets.
+
+## Scope
+
+- The official artifact is the source of experiment code and dependencies.
+- This repository is only a thin installer/validator; it is not itself a standalone IFBench runner.
+- Older root-level `gepa/` and `utils_ifbench/` code in this repository is not used by the official-artifact setup path. Do not import it when reproducing the official artifact.
