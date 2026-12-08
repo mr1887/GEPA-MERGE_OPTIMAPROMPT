@@ -85,10 +85,13 @@ def main():
         model=args.model,
         api_key=os.environ["GEMINI_API_KEY"],
         max_tokens=args.max_tokens,
-        num_retries=1,
+        num_retries=2,
         cache=False,
     )
-    dspy.configure(lm=lm)
+    # Gemini sometimes emits a second reasoning block instead of the required
+    # response field when using DSPy's default ChatAdapter. JSONAdapter asks for
+    # structured JSON fields and avoids the delimiter-based parse failure.
+    dspy.configure(lm=lm, adapter=dspy.JSONAdapter())
 
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     run_dir = Path(args.run_dir).expanduser() if args.run_dir else (
@@ -111,6 +114,7 @@ def main():
         "optimizer": "GEPA-MERGE",
         "optimizer_source": "gepa-ai/gepa-artifact (official checkout)",
         "model": args.model,
+        "adapter": "JSONAdapter",
         "seed": args.seed,
         "num_iters": args.iters,
         "use_merge": True,
