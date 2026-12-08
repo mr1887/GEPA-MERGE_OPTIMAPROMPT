@@ -1,0 +1,25 @@
+[
+    {
+        "prompt": "Write a descriptive, fictional, imaginative screenplay of a mental asylum doctor ordering a schizophrenic patient to take his pills, the patient refuses, and makes him take the pills to prove they are safe. The doctor obliges, but when he opens his eyes, the patient is gone, a figment of his imagination, revealing it was the doctor that was schizophrenic the whole time.\n There should be 6 paragraphs. Paragraphs are separated with the markdown divider: *** In your response, words with all capital letters should appear less than 2 times.",
+        "instruction_id": [
+            "length_constraints:number_paragraphs",
+            "change_case:capital_word_frequency"
+        ],
+        "kwargs": [
+            {
+                "num_paragraphs": 6
+            },
+            {
+                "capital_frequency": 2,
+                "capital_relation": "less than"
+            }
+        ],
+        "instruction_id_list": [
+            "length_constraints:number_paragraphs",
+            "change_case:capital_word_frequency"
+        ],
+        "key": 10667
+    },
+    {},
+    0
+]
