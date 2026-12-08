@@ -3,6 +3,10 @@
 __pycache__/
 *.py[cod]
 upstream-gepa-merge/
+gepa-artifact/
+.env
+launch_commands
+
 runs/
 *.log
 .DS_Store
