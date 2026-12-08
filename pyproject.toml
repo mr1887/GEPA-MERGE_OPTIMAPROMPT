@@ -1,0 +1,13 @@
+[project]
+name = "gepa-merge-ifbench"
+version = "0.1.0"
+description = "Minimal standalone GEPA-MERGE runner for IFBench using Gemini Free Tier"
+requires-python = ">=3.11"
+dependencies = [
+    "dspy>=2.6.23",
+    "litellm",
+    "nltk",
+    "numpy",
+    "wandb",
+    "python-dotenv",
+]
