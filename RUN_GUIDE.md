@@ -1,74 +1,76 @@
 # Hướng dẫn chạy GEPA-MERGE + IFBench bằng Gemini API
 
-## 1. Môi trường
+## 1. Sau khi clone repo
 
-Từ thư mục gốc repo trong WSL Ubuntu:
+Trong Ubuntu/WSL, vào thư mục repo:
 
-```bash
-source .venv/bin/activate
-python --version
-```
-
-Yêu cầu Python 3.11 và artifact chính thức tại `gepa-artifact/`. Nếu chưa có:
 ```bash
 bash scripts/setup.sh
-python -m pip install litellm
+source .venv/bin/activate
+bash scripts/check_setup.sh
 ```
 
-## 2. Lưu Gemini API key an toàn
+Script setup tự clone artifact chính thức vào `gepa-artifact/`, tạo môi trường Python 3.11 ở root và cài các dependencies cần thiết, gồm LiteLLM. Bạn không cần tự tải GEPA hoặc IFBench.
 
-Khuyến nghị lưu biến môi trường trong file `~/.bashrc` của user Ubuntu/WSL, KHÔNG lưu trong repo, file Python, `.env` chưa được ignore, hoặc GitHub.
+## 2. Cấu hình Gemini API key
 
-Mở file:
+Key được lưu trong môi trường Ubuntu/WSL, không lưu trong repo:
+
 ```bash
 nano ~/.bashrc
 ```
 
-Thêm dòng sau ở cuối file, thay phần placeholder bằng key thật:
+Thêm:
+
 ```bash
 export GEMINI_API_KEY="YOUR_REAL_GEMINI_API_KEY"
 ```
 
-Lưu nano: Ctrl+O, Enter, Ctrl+X. Nạp lại:
+Sau đó chạy:
+
 ```bash
 source ~/.bashrc
+if [ -n "$GEMINI_API_KEY" ]; then echo "API key đã được nạp"; else echo "Chưa có API key"; fi
 ```
 
-Kiểm tra chỉ xem key đã được nạp hay chưa (không in key ra màn hình):
-```bash
-if [ -n "$GEMINI_API_KEY" ]; then echo "GEMINI_API_KEY is set"; else echo "GEMINI_API_KEY is missing"; fi
-```
+Không gửi key lên GitHub hoặc chat.
 
-Nếu key từng bị commit hoặc gửi công khai, hãy thu hồi key đó trên Google AI Studio và tạo key mới. Không gửi key cho ChatGPT.
-
-## 3. Cập nhật code và chạy pilot
+## 3. Chạy thí nghiệm
 
 ```bash
-git fetch origin
-git checkout gemini-gepa-merge-runner
-git pull origin gemini-gepa-merge-runner
-source .venv/bin/activate
-python scripts/run_ifbench_gepa_merge_gemini.py
+bash scripts/run_ifbench_gepa_merge_quick.sh
 ```
 
-Runner mặc định dùng:
-- IFBench, chương trình hai giai đoạn `IFBenchCoT2StageProgram`;
-- model `gemini/gemini-3.5-flash-lite`;
-- 12 train, 12 validation, 12 test;
-- GEPA-MERGE bật, tối đa 5 lần thử merge;
-- hard cap 300 metric calls để tránh vòng lặp kéo dài khi prediction lỗi;
-- JSONAdapter để tránh lỗi parse delimiter đã gặp với ChatAdapter;
-- 1 thread, W&B tắt.
+Cấu hình mặc định:
+- Benchmark/program/metric: IFBench từ artifact chính thức.
+- Model: Gemini `gemini-3.5-flash-lite`.
+- Dữ liệu: 3 train, 5 validation, 10 test.
+- Ngân sách: tối đa 20 metric calls, 2 merge invocations.
+- 1 thread, có giới hạn tốc độ request và retry lỗi tạm thời.
 
-Có thể giảm ngân sách khi kiểm tra:
-```bash
-python scripts/run_ifbench_gepa_merge_gemini.py --max-metric-calls 60
+## 4. Vị trí kết quả
+
+Kết quả nằm tại thư mục `results/` ở root repo, mỗi lần chạy có tên riêng:
+
+```text
+results/
+└── ifbench_gepa_merge_quick_YYYYMMDD_HHMMSS/
+    ├── config.json
+    ├── summary.json
+    ├── run_log.log
+    ├── metric_logs/
+    └── optimized_program/
 ```
 
-## 4. Kết quả
+Console log được lưu cạnh thư mục kết quả với hậu tố `.console.log`. Kết quả không nằm trong `gepa-artifact/results/`.
 
-Mỗi lần chạy tạo thư mục riêng dưới `results/`, gồm `config.json`, `run_log.log`, `run_log_stderr.log`, `metric_logs/`, `optimized_program/` và `summary.json` nếu chạy đến bước đánh giá test.
+## 5. Cấu trúc thư mục cần nhớ
 
-## 5. Phạm vi
+- `scripts/`: code chạy do repo này quản lý.
+- `gepa-artifact/`: bản clone upstream, không sửa trực tiếp.
+- `results/`: kết quả chạy trên máy, không commit.
+- `docs/optional/`: notebook Kaggle cũ để tham khảo, không cần cho quy trình WSL.
 
-Đây là pilot nhỏ dùng trực tiếp GEPA, IFBench program, feedback map và metric từ `gepa-ai/gepa-artifact`; không phải tái lập đầy đủ thí nghiệm trong paper. Không chạy Baseline/MIPROv2-Heavy, không dùng cache MIPROv2 và không dùng cấu hình metric-call budget gốc. Không so sánh trực tiếp điểm pilot với kết quả paper.
+## 6. Phạm vi nghiên cứu
+
+Đây là bounded pilot dùng official GEPA, IFBench benchmark/program/feedback map/metric. Nó chưa tái lập đầy đủ pipeline Baseline → MIPROv2-Heavy → GEPA-MERGE, chưa dùng cache MIPROv2 và không nên so sánh trực tiếp điểm pilot với kết quả paper.
