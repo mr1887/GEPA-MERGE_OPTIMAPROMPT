@@ -24,16 +24,16 @@ mkdir -p "$RUN_DIR"
 
 echo "Launching a short GEPA-MERGE run on IFBench."
 echo "Starter candidate: official IFBenchCoT2StageProgram from gepa-artifact."
-echo "Budget: 120 metric calls; train=12, validation=20, test=30; merge invocations=5."
+echo "Budget: 240 metric calls; train=12, validation=20, test=30; merge invocations=6."
 echo "Results: $RUN_DIR"
 
 python scripts/run_ifbench_gepa_merge_gemini.py \
   --model "gemini/gemini-3.5-flash-lite" \
-  --max-metric-calls 120 \
+  --max-metric-calls 240 \
   --train-size 12 \
   --val-size 20 \
   --test-size 30 \
-  --max-merge-invocations 5 \
+  --max-merge-invocations 6 \
   --num-threads 1 \
   --max-tokens 2048 \
   --min-request-interval 6 \
