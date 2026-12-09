@@ -1,40 +1,70 @@
-# GEPA-MERGE / IFBench — Kaggle + Gemini
+# GEPA-MERGE + IFBench (Gemini)
 
-This repository is a thin launcher/documentation layer. The experiment implementation, IFBench benchmark, GEPA and GEPA-MERGE optimizer are taken from the authors' official research artifact: https://github.com/gepa-ai/gepa-artifact
+Repository for running a bounded GEPA-MERGE pilot on IFBench using the **official** implementation from [gepa-ai/gepa-artifact](https://github.com/gepa-ai/gepa-artifact).
 
-**Do not replace the official artifact with another GEPA-MERGE implementation.** The notebook clones the official repository at runtime and leaves its algorithm files unchanged.
+This repository contains our runner, setup scripts, run launcher and experiment documentation. The official upstream artifact is cloned locally by setup and is intentionally **not committed** into this repository.
 
-## Recommended run environment
+> Scope: the current experiment is a bounded pilot, not a full reproduction of the paper's Baseline → MIPROv2-Heavy → GEPA-MERGE cache/budget sequence. Do not present pilot scores as directly comparable with the paper.
 
-Use Kaggle Notebook + Gemini API. API inference does not require a Kaggle GPU; enable Internet in notebook settings.
+## Project layout
 
-1. Open [`kaggle/GEPA_MERGE_IFBench_Gemini.ipynb`](kaggle/GEPA_MERGE_IFBench_Gemini.ipynb) in Kaggle (upload/import this notebook).
-2. In Kaggle, open **Add-ons → Secrets** and create:
-   - `GEMINI_API_KEY`: your Google AI Studio key
-   - `WANDB_API_KEY`: your Weights & Biases key
-3. Enable Internet and run the notebook cells in order.
+```text
+GEPA-MERGE_OPTIMAPROMPT/
+├── scripts/
+│   ├── setup.sh                         # clone upstream artifact + prepare environment
+│   ├── check_setup.sh                   # verify environment and imports
+│   ├── run_ifbench_gepa_merge_gemini.py # our Gemini runner
+│   └── run_ifbench_gepa_merge_quick.sh  # one-command bounded pilot
+├── results/                             # local run outputs; git-ignored
+├── gepa-artifact/                       # local upstream checkout; git-ignored
+├── kaggle/                              # optional Kaggle notebook workflow
+├── RUN_GUIDE.md                         # detailed Vietnamese instructions
+└── README.md
+```
 
-The notebook:
-- clones `gepa-ai/gepa-artifact`;
-- runs the artifact's own dependency setup;
-- installs LiteLLM for DSPy's Gemini provider;
-- creates a separate `run_experiments_gemini.py` compatibility copy which removes only the old OpenAI environment-variable guard; the upstream `run_experiments.py` remains untouched;
-- checks imports, benchmark/optimizer indices, and Gemini connectivity.
+The root-level `gepa/` and `utils_ifbench/` folders, if present in an older checkout, are legacy copies and are not imported by the current runner. Do not edit them as the source of truth; the runner imports the official implementation under `gepa-artifact/`.
 
-It intentionally stops before launching paid optimization runs.
+## First-time setup (Ubuntu / WSL)
 
-## Important experimental dependency
+From the repository root:
 
-In the official `scripts/experiment_configs.py`, GEPA-MERGE is configured to reuse cache from `MIPROv2-Heavy` and derive its metric-call budget from that optimizer. Therefore GEPA-MERGE is not a standalone first run. Plan a controlled Baseline → MIPROv2-Heavy → GEPA-MERGE sequence with consistent benchmark/program/model/seed, and inspect the generated run paths and cache behavior before spending API quota.
+```bash
+bash scripts/setup.sh
+source .venv/bin/activate
+```
 
-A `--dry_run` reduces the benchmark splits to two examples but still executes model calls; it is not a zero-cost syntax check.
+The setup script clones the official artifact, prepares its pinned dependencies in the repository's root `.venv`, and installs LiteLLM for Gemini support. Python 3.11 is required.
 
-## Credentials and cost
+Set `GEMINI_API_KEY` in your Ubuntu user's `~/.bashrc` (never commit it), then open a new terminal or run `source ~/.bashrc`.
 
-Never commit API keys. Use Kaggle Secrets, not notebook literals or Git-tracked `.env` files. Gemini usage may incur charges after free quota; check current Google AI Studio model availability, quota and pricing before running. W&B may have its own account/usage limits.
+Verify:
 
-## Other files
+```bash
+bash scripts/check_setup.sh
+```
 
-- `scripts/setup.sh`, `scripts/check_setup.sh`: legacy Ubuntu/WSL setup and validation helpers.
-- `RUN_GUIDE.md`: Vietnamese Kaggle workflow.
-- Root-level legacy `gepa/` and `utils_ifbench/` directories are not used by the Kaggle notebook; they are retained and not imported.
+## Run the bounded pilot
+
+```bash
+bash scripts/run_ifbench_gepa_merge_quick.sh
+```
+
+The launcher uses Gemini `gemini-3.5-flash-lite`, 3 train / 5 validation / 10 test examples, a 20 metric-call budget and at most 2 merge invocations. It is intentionally small to control API usage.
+
+Each run is written to a unique directory under the **repository-root** `results/` directory. The main files are:
+
+- `summary.json`: test score, model usage and API request statistics;
+- `config.json`: experiment configuration;
+- `run_log.log`: optimization trace;
+- `metric_logs/`: per-example metric records;
+- `optimized_program/`: saved best program;
+- `*.console.log`: captured terminal output beside the run directory.
+
+All results are local and git-ignored. Back up/share only the compact files needed for your report.
+
+## Notes
+
+- The official upstream artifact is a local checkout, not a copy maintained in this repository. Run setup after cloning this repository onto a new machine.
+- The current runner uses the official IFBench benchmark/program/metric and GEPA implementation, but its pilot configuration does not orchestrate the paper's MIPROv2-Heavy cache/budget prerequisite.
+- Never commit API keys, virtual environments, raw result directories or large checkpoints.
+- See [RUN_GUIDE.md](RUN_GUIDE.md) for the Vietnamese step-by-step guide.
