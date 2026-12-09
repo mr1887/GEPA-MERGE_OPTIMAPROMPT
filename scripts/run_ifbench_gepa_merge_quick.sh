@@ -24,16 +24,16 @@ mkdir -p "$RUN_DIR"
 
 echo "Launching a short GEPA-MERGE run on IFBench."
 echo "Starter candidate: official IFBenchCoT2StageProgram from gepa-artifact."
-echo "Budget: 20 metric calls; train=3, validation=5, test=10; merge invocations=2."
+echo "Budget: 120 metric calls; train=12, validation=20, test=30; merge invocations=5."
 echo "Results: $RUN_DIR"
 
 python scripts/run_ifbench_gepa_merge_gemini.py \
   --model "gemini/gemini-3.5-flash-lite" \
-  --max-metric-calls 20 \
-  --train-size 3 \
-  --val-size 5 \
-  --test-size 10 \
-  --max-merge-invocations 2 \
+  --max-metric-calls 120 \
+  --train-size 12 \
+  --val-size 20 \
+  --test-size 30 \
+  --max-merge-invocations 5 \
   --num-threads 1 \
   --max-tokens 2048 \
   --min-request-interval 6 \
@@ -49,3 +49,7 @@ echo "Optimization trace:"
 echo "  $RUN_DIR/run_log.log"
 echo "Metric records:"
 echo "  $RUN_DIR/metric_logs/"
+echo "Candidate score table:"
+echo "  $RUN_DIR/candidates/candidate_scores.csv"
+echo "Best candidate:"
+echo "  $RUN_DIR/best_candidate/"
