@@ -44,8 +44,8 @@ bash scripts/run_ifbench_gepa_merge_quick.sh
 Cấu hình mặc định:
 - Benchmark/program/metric: IFBench từ artifact chính thức.
 - Model: Gemini `gemini-3.5-flash-lite`.
-- Dữ liệu: 3 train, 5 validation, 10 test.
-- Ngân sách: tối đa 20 metric calls, 2 merge invocations.
+- Dữ liệu: 12 train, 20 validation, 30 test.
+- Ngân sách: tối đa 120 metric calls, 6 merge invocations.
 - 1 thread, có giới hạn tốc độ request và retry lỗi tạm thời.
 
 ## 4. Vị trí kết quả
