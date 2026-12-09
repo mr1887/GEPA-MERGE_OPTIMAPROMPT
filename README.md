@@ -1,40 +1,58 @@
-# GEPA-MERGE / IFBench — Kaggle + Gemini
+# GEPA-MERGE + IFBench (Gemini)
 
-This repository is a thin launcher/documentation layer. The experiment implementation, IFBench benchmark, GEPA and GEPA-MERGE optimizer are taken from the authors' official research artifact: https://github.com/gepa-ai/gepa-artifact
+Repo này chứa **code thí nghiệm do chúng ta quản lý**, script chạy và tài liệu. GEPA/IFBench upstream được setup tự tải từ [gepa-ai/gepa-artifact](https://github.com/gepa-ai/gepa-artifact).
 
-**Do not replace the official artifact with another GEPA-MERGE implementation.** The notebook clones the official repository at runtime and leaves its algorithm files unchanged.
+> **Phạm vi:** cấu hình hiện tại là bounded pilot, chưa tái lập đầy đủ pipeline Baseline → MIPROv2-Heavy → GEPA-MERGE cùng cache/budget của paper. Không trình bày điểm pilot như kết quả reproduction đầy đủ.
 
-## Recommended run environment
+## Cấu trúc repo
 
-Use Kaggle Notebook + Gemini API. API inference does not require a Kaggle GPU; enable Internet in notebook settings.
+```text
+GEPA-MERGE_OPTIMAPROMPT/
+├── scripts/             # runner, setup, kiểm tra môi trường, lệnh chạy
+├── docs/                # notebook Kaggle tùy chọn / tài liệu tham khảo
+├── results/             # kết quả chạy trên máy; Git bỏ qua
+├── gepa-artifact/       # upstream clone trên máy; Git bỏ qua
+├── .env.example
+├── .gitignore
+├── README.md
+└── RUN_GUIDE.md
+```
 
-1. Open [`kaggle/GEPA_MERGE_IFBench_Gemini.ipynb`](kaggle/GEPA_MERGE_IFBench_Gemini.ipynb) in Kaggle (upload/import this notebook).
-2. In Kaggle, open **Add-ons → Secrets** and create:
-   - `GEMINI_API_KEY`: your Google AI Studio key
-   - `WANDB_API_KEY`: your Weights & Biases key
-3. Enable Internet and run the notebook cells in order.
+Không còn giữ các bản copy cũ `gepa/`, `utils_ifbench/` và dataset root `data/`: runner hiện tại import GEPA, IFBench benchmark và metric trực tiếp từ upstream artifact. Notebook Kaggle cũ được lưu ở `docs/optional/`, không thuộc quy trình chạy WSL chính.
 
-The notebook:
-- clones `gepa-ai/gepa-artifact`;
-- runs the artifact's own dependency setup;
-- installs LiteLLM for DSPy's Gemini provider;
-- creates a separate `run_experiments_gemini.py` compatibility copy which removes only the old OpenAI environment-variable guard; the upstream `run_experiments.py` remains untouched;
-- checks imports, benchmark/optimizer indices, and Gemini connectivity.
+## Cài đặt lần đầu (Ubuntu / WSL)
 
-It intentionally stops before launching paid optimization runs.
+Từ thư mục repo:
 
-## Important experimental dependency
+```bash
+bash scripts/setup.sh
+source .venv/bin/activate
+bash scripts/check_setup.sh
+```
 
-In the official `scripts/experiment_configs.py`, GEPA-MERGE is configured to reuse cache from `MIPROv2-Heavy` and derive its metric-call budget from that optimizer. Therefore GEPA-MERGE is not a standalone first run. Plan a controlled Baseline → MIPROv2-Heavy → GEPA-MERGE sequence with consistent benchmark/program/model/seed, and inspect the generated run paths and cache behavior before spending API quota.
+Setup sẽ clone artifact chính thức vào `gepa-artifact/`, chuẩn bị môi trường Python 3.11 tại root và cài LiteLLM cho Gemini. Không cần tự clone/cài artifact thủ công.
 
-A `--dry_run` reduces the benchmark splits to two examples but still executes model calls; it is not a zero-cost syntax check.
+Đặt `GEMINI_API_KEY` trong `~/.bashrc` của Ubuntu/WSL, không commit key lên GitHub:
 
-## Credentials and cost
+```bash
+echo 'export GEMINI_API_KEY="YOUR_REAL_KEY"' >> ~/.bashrc
+source ~/.bashrc
+```
 
-Never commit API keys. Use Kaggle Secrets, not notebook literals or Git-tracked `.env` files. Gemini usage may incur charges after free quota; check current Google AI Studio model availability, quota and pricing before running. W&B may have its own account/usage limits.
+## Chạy pilot
 
-## Other files
+```bash
+bash scripts/run_ifbench_gepa_merge_quick.sh
+```
 
-- `scripts/setup.sh`, `scripts/check_setup.sh`: legacy Ubuntu/WSL setup and validation helpers.
-- `RUN_GUIDE.md`: Vietnamese Kaggle workflow.
-- Root-level legacy `gepa/` and `utils_ifbench/` directories are not used by the Kaggle notebook; they are retained and not imported.
+Mặc định: Gemini `gemini-3.5-flash-lite`, train=3, validation=5, test=10, tối đa 20 metric calls và 2 merge invocations. Kết quả được ghi vào `results/` tại root repo.
+
+## Kết quả
+
+Mỗi lần chạy tạo một thư mục riêng trong `results/`, gồm `summary.json`, `config.json`, log, metric records và optimized program. Toàn bộ kết quả thực nghiệm và upstream checkout được git-ignore để tránh đưa file lớn vào repo. Hãy sao lưu thư mục kết quả quan trọng riêng.
+
+Xem [RUN_GUIDE.md](RUN_GUIDE.md) để biết hướng dẫn chi tiết bằng tiếng Việt.
+
+## Lưu ý về tái lập
+
+Runner dùng official GEPA implementation, IFBench benchmark/program/metric từ artifact, nhưng chưa thực hiện đầy đủ bước MIPROv2-Heavy cache/budget trước GEPA-MERGE. Đây là pilot có giới hạn chi phí, không phải reproduction hoàn chỉnh.
