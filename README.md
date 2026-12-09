@@ -45,7 +45,7 @@ source ~/.bashrc
 bash scripts/run_ifbench_gepa_merge_quick.sh
 ```
 
-Mặc định: Gemini `gemini-3.5-flash-lite`, train=3, validation=5, test=10, tối đa 240 metric calls và 6 merge invocations. Kết quả được ghi vào `results/` tại root repo.
+Mặc định: Gemini `gemini-3.5-flash-lite`, train=12, validation=20, test=30, tối đa 120 metric calls và 6 merge invocations. Kết quả được ghi vào `results/` tại root repo.
 
 ## Kết quả
 
