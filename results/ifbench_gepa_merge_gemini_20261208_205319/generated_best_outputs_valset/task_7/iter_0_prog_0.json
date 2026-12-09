@@ -1,0 +1,19 @@
+[
+    {
+        "prompt": "Repeat word, 'coffee in shop', minimalist tone First repeat the request word for word without change, then give your answer (1. do not say any words or characters before repeating the request; 2. the request you need to repeat does not include this sentence)",
+        "instruction_id": [
+            "combination:repeat_prompt"
+        ],
+        "kwargs": [
+            {
+                "prompt_to_repeat": "Repeat word, 'coffee in shop', minimalist tone"
+            }
+        ],
+        "instruction_id_list": [
+            "combination:repeat_prompt"
+        ],
+        "key": 6393
+    },
+    {},
+    0
+]

@@ -1,61 +1,74 @@
-# Hướng dẫn chạy GEPA-MERGE + IFBench trên Kaggle bằng Gemini API
+# Hướng dẫn chạy GEPA-MERGE + IFBench bằng Gemini API
 
-## Mục tiêu và nguyên tắc
+## 1. Môi trường
 
-- Môi trường chạy: Kaggle Notebook.
-- Mô hình inference: Gemini API qua DSPy.
-- Nguồn thuật toán và benchmark: duy nhất artifact chính thức `gepa-ai/gepa-artifact`.
-- Không sửa thuật toán GEPA/GEPA-MERGE, không dùng repo triển khai bên thứ ba.
+Từ thư mục gốc repo trong WSL Ubuntu:
 
-## 1. Chuẩn bị Kaggle
+```bash
+source .venv/bin/activate
+python --version
+```
 
-Mở file `kaggle/GEPA_MERGE_IFBench_Gemini.ipynb` trong Kaggle Notebook. Bật Internet.
+Yêu cầu Python 3.11 và artifact chính thức tại `gepa-artifact/`. Nếu chưa có:
+```bash
+bash scripts/setup.sh
+python -m pip install litellm
+```
 
-Trong **Add-ons → Secrets**, tạo hai secrets:
-- `GEMINI_API_KEY`: API key lấy từ Google AI Studio.
-- `WANDB_API_KEY`: API key của Weights & Biases.
+## 2. Lưu Gemini API key an toàn
 
-Không dán API key trực tiếp vào notebook và không commit key lên GitHub.
+Khuyến nghị lưu biến môi trường trong file `~/.bashrc` của user Ubuntu/WSL, KHÔNG lưu trong repo, file Python, `.env` chưa được ignore, hoặc GitHub.
 
-## 2. Chạy notebook theo thứ tự
+Mở file:
+```bash
+nano ~/.bashrc
+```
 
-Chạy từng cell từ trên xuống. Notebook sẽ:
-1. Đọc secrets từ Kaggle.
-2. Clone artifact chính thức.
-3. Chạy `setup_gepa_repo.sh` của tác giả.
-4. Cài dependencies theo `pyproject.toml` của artifact và LiteLLM để DSPy gọi Gemini.
-5. Tạo bản tương thích riêng `scripts/run_experiments_gemini.py`. Bản này chỉ bỏ kiểm tra biến môi trường OpenAI cũ; file nguồn `scripts/run_experiments.py` của tác giả không bị sửa.
-6. Kiểm tra import và in index benchmark/optimizer từ chính phiên bản artifact đã clone.
-7. Gửi một yêu cầu nhỏ để kiểm tra Gemini API. Cell này có gọi API nhưng không chạy benchmark.
+Thêm dòng sau ở cuối file, thay phần placeholder bằng key thật:
+```bash
+export GEMINI_API_KEY="YOUR_REAL_GEMINI_API_KEY"
+```
 
-Nếu notebook dừng ở bước setup/import, xử lý lỗi trước khi tiếp tục. Không chạy toàn bộ experiment grid.
+Lưu nano: Ctrl+O, Enter, Ctrl+X. Nạp lại:
+```bash
+source ~/.bashrc
+```
 
-## 3. Cảnh báo quan trọng về thứ tự optimizer
+Kiểm tra chỉ xem key đã được nạp hay chưa (không in key ra màn hình):
+```bash
+if [ -n "$GEMINI_API_KEY" ]; then echo "GEMINI_API_KEY is set"; else echo "GEMINI_API_KEY is missing"; fi
+```
 
-Trong cấu hình chính thức, GEPA-MERGE có:
-- `use_cache_from_opt="MIPROv2-Heavy"`;
-- `max_metric_calls_source_opt_name="MIPROv2-Heavy"`.
+Nếu key từng bị commit hoặc gửi công khai, hãy thu hồi key đó trên Google AI Studio và tạo key mới. Không gửi key cho ChatGPT.
 
-Vì vậy không thể mặc định chạy riêng GEPA-MERGE ngay từ đầu. Cần kiểm tra cơ chế cache và thực hiện theo chuỗi Baseline → MIPROv2-Heavy → GEPA-MERGE, cùng IFBench program, model và seed. Chưa chạy chuỗi này cho đến khi đã xác định giới hạn số lần gọi và chi phí.
+## 3. Cập nhật code và chạy pilot
 
-## 4. Gemini model và chi phí
+```bash
+git fetch origin
+git checkout gemini-gepa-merge-runner
+git pull origin gemini-gepa-merge-runner
+source .venv/bin/activate
+python scripts/run_ifbench_gepa_merge_gemini.py
+```
 
-Notebook mặc định minh họa `gemini/gemini-2.5-flash`. Kiểm tra model còn khả dụng và bảng giá/quota hiện tại trong Google AI Studio trước khi dùng; thay model trong cell kiểm tra nếu cần. Dùng tên model cụ thể và ghi lại chính xác tên đó trong báo cáo.
+Runner mặc định dùng:
+- IFBench, chương trình hai giai đoạn `IFBenchCoT2StageProgram`;
+- model `gemini/gemini-3.5-flash-lite`;
+- 12 train, 12 validation, 12 test;
+- GEPA-MERGE bật, tối đa 5 lần thử merge;
+- hard cap 300 metric calls để tránh vòng lặp kéo dài khi prediction lỗi;
+- JSONAdapter để tránh lỗi parse delimiter đã gặp với ChatAdapter;
+- 1 thread, W&B tắt.
 
-Kaggle GPU không cần thiết cho inference qua Gemini API. API có thể tính phí sau khi hết quota miễn phí. W&B key cũng được artifact yêu cầu khi chạy experiment.
+Có thể giảm ngân sách khi kiểm tra:
+```bash
+python scripts/run_ifbench_gepa_merge_gemini.py --max-metric-calls 60
+```
 
-## 5. Dry-run không đồng nghĩa miễn phí
+## 4. Kết quả
 
-Trong artifact, `--dry_run` chỉ cắt train/validation/dev/test xuống tối đa hai ví dụ mỗi split. Pipeline vẫn gọi model và có thể phát sinh phí. Không xem đây là kiểm tra cú pháp miễn phí.
+Mỗi lần chạy tạo thư mục riêng dưới `results/`, gồm `config.json`, `run_log.log`, `run_log_stderr.log`, `metric_logs/`, `optimized_program/` và `summary.json` nếu chạy đến bước đánh giá test.
 
-## 6. Ghi chép để tái lập
+## 5. Phạm vi
 
-Lưu lại:
-- commit/version artifact;
-- model ID và ngày chạy;
-- benchmark, program, optimizer, seed;
-- số mẫu mỗi split;
-- số lần gọi, token/chi phí nếu provider trả usage;
-- log, cache và kết quả từng optimizer.
-
-Notebook hiện chỉ cài đặt, xác minh và kiểm tra kết nối Gemini; nó chưa tự khởi chạy thực nghiệm.
+Đây là pilot nhỏ dùng trực tiếp GEPA, IFBench program, feedback map và metric từ `gepa-ai/gepa-artifact`; không phải tái lập đầy đủ thí nghiệm trong paper. Không chạy Baseline/MIPROv2-Heavy, không dùng cache MIPROv2 và không dùng cấu hình metric-call budget gốc. Không so sánh trực tiếp điểm pilot với kết quả paper.
