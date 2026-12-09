@@ -1,70 +1,58 @@
 # GEPA-MERGE + IFBench (Gemini)
 
-Repository for running a bounded GEPA-MERGE pilot on IFBench using the **official** implementation from [gepa-ai/gepa-artifact](https://github.com/gepa-ai/gepa-artifact).
+Repo này chứa **code thí nghiệm do chúng ta quản lý**, script chạy và tài liệu. GEPA/IFBench upstream được setup tự tải từ [gepa-ai/gepa-artifact](https://github.com/gepa-ai/gepa-artifact).
 
-This repository contains our runner, setup scripts, run launcher and experiment documentation. The official upstream artifact is cloned locally by setup and is intentionally **not committed** into this repository.
+> **Phạm vi:** cấu hình hiện tại là bounded pilot, chưa tái lập đầy đủ pipeline Baseline → MIPROv2-Heavy → GEPA-MERGE cùng cache/budget của paper. Không trình bày điểm pilot như kết quả reproduction đầy đủ.
 
-> Scope: the current experiment is a bounded pilot, not a full reproduction of the paper's Baseline → MIPROv2-Heavy → GEPA-MERGE cache/budget sequence. Do not present pilot scores as directly comparable with the paper.
-
-## Project layout
+## Cấu trúc repo
 
 ```text
 GEPA-MERGE_OPTIMAPROMPT/
-├── scripts/
-│   ├── setup.sh                         # clone upstream artifact + prepare environment
-│   ├── check_setup.sh                   # verify environment and imports
-│   ├── run_ifbench_gepa_merge_gemini.py # our Gemini runner
-│   └── run_ifbench_gepa_merge_quick.sh  # one-command bounded pilot
-├── results/                             # local run outputs; git-ignored
-├── gepa-artifact/                       # local upstream checkout; git-ignored
-├── kaggle/                              # optional Kaggle notebook workflow
-├── RUN_GUIDE.md                         # detailed Vietnamese instructions
-└── README.md
+├── scripts/             # runner, setup, kiểm tra môi trường, lệnh chạy
+├── docs/                # notebook Kaggle tùy chọn / tài liệu tham khảo
+├── results/             # kết quả chạy trên máy; Git bỏ qua
+├── gepa-artifact/       # upstream clone trên máy; Git bỏ qua
+├── .env.example
+├── .gitignore
+├── README.md
+└── RUN_GUIDE.md
 ```
 
-The root-level `gepa/` and `utils_ifbench/` folders, if present in an older checkout, are legacy copies and are not imported by the current runner. Do not edit them as the source of truth; the runner imports the official implementation under `gepa-artifact/`.
+Không còn giữ các bản copy cũ `gepa/`, `utils_ifbench/` và dataset root `data/`: runner hiện tại import GEPA, IFBench benchmark và metric trực tiếp từ upstream artifact. Notebook Kaggle cũ được lưu ở `docs/optional/`, không thuộc quy trình chạy WSL chính.
 
-## First-time setup (Ubuntu / WSL)
+## Cài đặt lần đầu (Ubuntu / WSL)
 
-From the repository root:
+Từ thư mục repo:
 
 ```bash
 bash scripts/setup.sh
 source .venv/bin/activate
-```
-
-The setup script clones the official artifact, prepares its pinned dependencies in the repository's root `.venv`, and installs LiteLLM for Gemini support. Python 3.11 is required.
-
-Set `GEMINI_API_KEY` in your Ubuntu user's `~/.bashrc` (never commit it), then open a new terminal or run `source ~/.bashrc`.
-
-Verify:
-
-```bash
 bash scripts/check_setup.sh
 ```
 
-## Run the bounded pilot
+Setup sẽ clone artifact chính thức vào `gepa-artifact/`, chuẩn bị môi trường Python 3.11 tại root và cài LiteLLM cho Gemini. Không cần tự clone/cài artifact thủ công.
+
+Đặt `GEMINI_API_KEY` trong `~/.bashrc` của Ubuntu/WSL, không commit key lên GitHub:
+
+```bash
+echo 'export GEMINI_API_KEY="YOUR_REAL_KEY"' >> ~/.bashrc
+source ~/.bashrc
+```
+
+## Chạy pilot
 
 ```bash
 bash scripts/run_ifbench_gepa_merge_quick.sh
 ```
 
-The launcher uses Gemini `gemini-3.5-flash-lite`, 3 train / 5 validation / 10 test examples, a 20 metric-call budget and at most 2 merge invocations. It is intentionally small to control API usage.
+Mặc định: Gemini `gemini-3.5-flash-lite`, train=3, validation=5, test=10, tối đa 20 metric calls và 2 merge invocations. Kết quả được ghi vào `results/` tại root repo.
 
-Each run is written to a unique directory under the **repository-root** `results/` directory. The main files are:
+## Kết quả
 
-- `summary.json`: test score, model usage and API request statistics;
-- `config.json`: experiment configuration;
-- `run_log.log`: optimization trace;
-- `metric_logs/`: per-example metric records;
-- `optimized_program/`: saved best program;
-- `*.console.log`: captured terminal output beside the run directory.
+Mỗi lần chạy tạo một thư mục riêng trong `results/`, gồm `summary.json`, `config.json`, log, metric records và optimized program. Toàn bộ kết quả thực nghiệm và upstream checkout được git-ignore để tránh đưa file lớn vào repo. Hãy sao lưu thư mục kết quả quan trọng riêng.
 
-All results are local and git-ignored. Back up/share only the compact files needed for your report.
+Xem [RUN_GUIDE.md](RUN_GUIDE.md) để biết hướng dẫn chi tiết bằng tiếng Việt.
 
-## Notes
+## Lưu ý về tái lập
 
-- The official upstream artifact is a local checkout, not a copy maintained in this repository. Run setup after cloning this repository onto a new machine.
-- The current runner uses the official IFBench benchmark/program/metric and GEPA implementation, but its pilot configuration does not orchestrate the paper's MIPROv2-Heavy cache/budget prerequisite.
-- Never commit API keys, virtual environments, raw result directories or large checkpoints.
-- See [RUN_GUIDE.md](RUN_GUIDE.md) for the Vietnamese step-by-step guide.
+Runner dùng official GEPA implementation, IFBench benchmark/program/metric từ artifact, nhưng chưa thực hiện đầy đủ bước MIPROv2-Heavy cache/budget trước GEPA-MERGE. Đây là pilot có giới hạn chi phí, không phải reproduction hoàn chỉnh.

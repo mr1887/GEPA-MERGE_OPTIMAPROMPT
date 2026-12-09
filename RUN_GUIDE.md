@@ -1,8 +1,8 @@
 # Hướng dẫn chạy GEPA-MERGE + IFBench bằng Gemini API
 
-## 1. Lần đầu sau khi clone repo
+## 1. Sau khi clone repo
 
-Mở Ubuntu/WSL, vào thư mục repo rồi chạy:
+Trong Ubuntu/WSL, vào thư mục repo:
 
 ```bash
 bash scripts/setup.sh
@@ -10,49 +10,47 @@ source .venv/bin/activate
 bash scripts/check_setup.sh
 ```
 
-Setup sẽ tự clone mã nguồn chính thức `gepa-ai/gepa-artifact` vào `gepa-artifact/`, tạo môi trường Python 3.11 ở thư mục gốc và cài dependencies cần thiết, bao gồm LiteLLM. Không cần tự clone artifact hoặc cài LiteLLM riêng.
+Script setup tự clone artifact chính thức vào `gepa-artifact/`, tạo môi trường Python 3.11 ở root và cài các dependencies cần thiết, gồm LiteLLM. Bạn không cần tự tải GEPA hoặc IFBench.
 
-## 2. Gemini API key
+## 2. Cấu hình Gemini API key
 
-Lưu key trong `~/.bashrc` của Ubuntu/WSL, không lưu trong repo:
+Key được lưu trong môi trường Ubuntu/WSL, không lưu trong repo:
 
 ```bash
 nano ~/.bashrc
 ```
 
-Thêm dòng (thay placeholder bằng key thật):
+Thêm:
 
 ```bash
 export GEMINI_API_KEY="YOUR_REAL_GEMINI_API_KEY"
 ```
 
-Sau đó:
+Sau đó chạy:
 
 ```bash
 source ~/.bashrc
-if [ -n "$GEMINI_API_KEY" ]; then echo "GEMINI_API_KEY is set"; else echo "GEMINI_API_KEY is missing"; fi
+if [ -n "$GEMINI_API_KEY" ]; then echo "API key đã được nạp"; else echo "Chưa có API key"; fi
 ```
 
-Không in hoặc gửi key lên chat/GitHub. Nếu key từng bị lộ, thu hồi và tạo key mới.
+Không gửi key lên GitHub hoặc chat.
 
-## 3. Chạy pilot
-
-Chỉ cần chạy:
+## 3. Chạy thí nghiệm
 
 ```bash
 bash scripts/run_ifbench_gepa_merge_quick.sh
 ```
 
 Cấu hình mặc định:
-- IFBench với chương trình `IFBenchCoT2StageProgram` từ artifact chính thức;
-- Gemini `gemini-3.5-flash-lite`;
-- 3 train, 5 validation, 10 test;
-- tối đa 20 metric calls và 2 merge invocations;
-- 1 thread, JSONAdapter, giới hạn tốc độ request và retry lỗi tạm thời.
+- Benchmark/program/metric: IFBench từ artifact chính thức.
+- Model: Gemini `gemini-3.5-flash-lite`.
+- Dữ liệu: 3 train, 5 validation, 10 test.
+- Ngân sách: tối đa 20 metric calls, 2 merge invocations.
+- 1 thread, có giới hạn tốc độ request và retry lỗi tạm thời.
 
-## 4. Kết quả ở đâu?
+## 4. Vị trí kết quả
 
-Mỗi lần chạy tạo thư mục riêng tại:
+Kết quả nằm tại thư mục `results/` ở root repo, mỗi lần chạy có tên riêng:
 
 ```text
 results/
@@ -60,13 +58,19 @@ results/
     ├── config.json
     ├── summary.json
     ├── run_log.log
-    ├── run_log_stderr.log
     ├── metric_logs/
     └── optimized_program/
 ```
 
-File console được lưu cạnh thư mục kết quả với hậu tố `.console.log`. Kết quả được lưu ở thư mục gốc repo, không nằm trong `gepa-artifact/`. Các kết quả và artifact upstream đều được git-ignore để tránh đẩy file lớn lên GitHub.
+Console log được lưu cạnh thư mục kết quả với hậu tố `.console.log`. Kết quả không nằm trong `gepa-artifact/results/`.
 
-## 5. Phạm vi nghiên cứu
+## 5. Cấu trúc thư mục cần nhớ
 
-Đây là bounded pilot dùng trực tiếp GEPA, IFBench program, feedback map và metric từ artifact chính thức. Nó **chưa** tái lập đầy đủ pipeline Baseline → MIPROv2-Heavy → GEPA-MERGE, chưa dùng cache MIPROv2 và không nên so sánh trực tiếp điểm pilot với kết quả paper.
+- `scripts/`: code chạy do repo này quản lý.
+- `gepa-artifact/`: bản clone upstream, không sửa trực tiếp.
+- `results/`: kết quả chạy trên máy, không commit.
+- `docs/optional/`: notebook Kaggle cũ để tham khảo, không cần cho quy trình WSL.
+
+## 6. Phạm vi nghiên cứu
+
+Đây là bounded pilot dùng official GEPA, IFBench benchmark/program/feedback map/metric. Nó chưa tái lập đầy đủ pipeline Baseline → MIPROv2-Heavy → GEPA-MERGE, chưa dùng cache MIPROv2 và không nên so sánh trực tiếp điểm pilot với kết quả paper.
