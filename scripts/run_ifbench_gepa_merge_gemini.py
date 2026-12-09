@@ -469,7 +469,7 @@ def main():
 
     print("\\nPILOT COMPLETED")
     print(f"Candidates saved: {len(optimizer.gepa_state.program_candidates)}")
-    print(f"Best candidate: {best_info["best_candidate_id"]} (validation={best_info["best_validation_score"]})")
+    print(f"Best candidate: {best_info['best_candidate_id']} (validation={best_info['best_validation_score']})")
     print(f"Test score: {test_score}")
     print(f"Results: {run_dir}")
     print("Inspect run_log.log, run_log_stderr.log, metric_logs/, and summary.json.")
