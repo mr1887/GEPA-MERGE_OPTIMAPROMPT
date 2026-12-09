@@ -26,7 +26,7 @@ RESULTS = ROOT / "results"
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--model", default="gemini/gemini-3.5-flash-lite")
-    p.add_argument("--max-metric-calls", type=int, default=300,
+    p.add_argument("--max-metric-calls", type=int, default=120,
                    help="Hard budget; prevents endless invalid-prediction loops.")
     p.add_argument("--train-size", type=int, default=12)
     p.add_argument("--val-size", type=int, default=12)
