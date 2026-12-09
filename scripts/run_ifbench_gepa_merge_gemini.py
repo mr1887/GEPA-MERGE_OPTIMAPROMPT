@@ -241,6 +241,10 @@ def main():
     run_dir = Path(args.run_dir).expanduser() if args.run_dir else (
         RESULTS / f"ifbench_gepa_merge_gemini_{stamp}"
     )
+    # Resolve relative output paths against this repository, not the upstream
+    # artifact directory (the process changes cwd below for official imports).
+    if not run_dir.is_absolute():
+        run_dir = ROOT / run_dir
     run_dir = run_dir.resolve()
     run_dir.mkdir(parents=True, exist_ok=True)
 

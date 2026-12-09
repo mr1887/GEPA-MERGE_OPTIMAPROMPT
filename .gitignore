@@ -1,12 +1,21 @@
-.env
+# Python
 .venv/
 __pycache__/
 *.py[cod]
-upstream-gepa-merge/
-gepa-artifact/
+
+# Local credentials and environment
 .env
-launch_commands
-.env.example
+.env.*
+!.env.example
+
+# Official upstream artifact is cloned locally by scripts/setup.sh
+gepa-artifact/
+
+# Experiment outputs (keep local; do not commit large traces/checkpoints)
+results/
 runs/
 *.log
+launch_commands
+
+# OS/editor
 .DS_Store

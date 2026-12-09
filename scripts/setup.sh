@@ -23,8 +23,7 @@ else
   echo "Using existing official artifact checkout: $ARTIFACT_DIR"
 fi
 
-# The upstream setup script clones two pinned research forks. Avoid running it
-# over existing clones because its original commands are intentionally unchanged.
+# The upstream setup script clones two pinned research forks.
 DSPY_DIR="$ARTIFACT_DIR/gepa_artifact/utils/dspy"
 ARBOR_DIR="$ARTIFACT_DIR/gepa_artifact/utils/arbor"
 if [ ! -d "$DSPY_DIR/.git" ] && [ ! -d "$ARBOR_DIR/.git" ]; then
@@ -38,7 +37,7 @@ else
   exit 1
 fi
 
-# Reuse the root-level Python 3.11 virtual environment.
+# Reuse a root-level Python 3.11 environment.
 if [ ! -x "$VENV_DIR/bin/python" ]; then
   echo "Creating root virtual environment with Python 3.11..."
   uv venv --python 3.11 "$VENV_DIR"
@@ -50,9 +49,12 @@ VENV_PYTHON="$VENV_DIR/bin/python"
 echo "Installing official artifact dependencies into: $VENV_DIR"
 UV_PROJECT_ENVIRONMENT="$VENV_DIR" uv sync --project "$ARTIFACT_DIR"
 
+echo "Installing LiteLLM for Gemini provider support..."
+uv pip install --python "$VENV_PYTHON" litellm
+
 echo
 echo "Setup complete."
-echo "Activate from the launcher root with:"
+echo "Activate from the repository root with:"
 echo "  cd \"$ROOT\""
 echo "  source .venv/bin/activate"
 echo "Verify with: python --version && which python"

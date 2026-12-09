@@ -1,74 +1,72 @@
 # Hướng dẫn chạy GEPA-MERGE + IFBench bằng Gemini API
 
-## 1. Môi trường
+## 1. Lần đầu sau khi clone repo
 
-Từ thư mục gốc repo trong WSL Ubuntu:
+Mở Ubuntu/WSL, vào thư mục repo rồi chạy:
 
-```bash
-source .venv/bin/activate
-python --version
-```
-
-Yêu cầu Python 3.11 và artifact chính thức tại `gepa-artifact/`. Nếu chưa có:
 ```bash
 bash scripts/setup.sh
-python -m pip install litellm
+source .venv/bin/activate
+bash scripts/check_setup.sh
 ```
 
-## 2. Lưu Gemini API key an toàn
+Setup sẽ tự clone mã nguồn chính thức `gepa-ai/gepa-artifact` vào `gepa-artifact/`, tạo môi trường Python 3.11 ở thư mục gốc và cài dependencies cần thiết, bao gồm LiteLLM. Không cần tự clone artifact hoặc cài LiteLLM riêng.
 
-Khuyến nghị lưu biến môi trường trong file `~/.bashrc` của user Ubuntu/WSL, KHÔNG lưu trong repo, file Python, `.env` chưa được ignore, hoặc GitHub.
+## 2. Gemini API key
 
-Mở file:
+Lưu key trong `~/.bashrc` của Ubuntu/WSL, không lưu trong repo:
+
 ```bash
 nano ~/.bashrc
 ```
 
-Thêm dòng sau ở cuối file, thay phần placeholder bằng key thật:
+Thêm dòng (thay placeholder bằng key thật):
+
 ```bash
 export GEMINI_API_KEY="YOUR_REAL_GEMINI_API_KEY"
 ```
 
-Lưu nano: Ctrl+O, Enter, Ctrl+X. Nạp lại:
+Sau đó:
+
 ```bash
 source ~/.bashrc
-```
-
-Kiểm tra chỉ xem key đã được nạp hay chưa (không in key ra màn hình):
-```bash
 if [ -n "$GEMINI_API_KEY" ]; then echo "GEMINI_API_KEY is set"; else echo "GEMINI_API_KEY is missing"; fi
 ```
 
-Nếu key từng bị commit hoặc gửi công khai, hãy thu hồi key đó trên Google AI Studio và tạo key mới. Không gửi key cho ChatGPT.
+Không in hoặc gửi key lên chat/GitHub. Nếu key từng bị lộ, thu hồi và tạo key mới.
 
-## 3. Cập nhật code và chạy pilot
+## 3. Chạy pilot
+
+Chỉ cần chạy:
 
 ```bash
-git fetch origin
-git checkout gemini-gepa-merge-runner
-git pull origin gemini-gepa-merge-runner
-source .venv/bin/activate
-python scripts/run_ifbench_gepa_merge_gemini.py
+bash scripts/run_ifbench_gepa_merge_quick.sh
 ```
 
-Runner mặc định dùng:
-- IFBench, chương trình hai giai đoạn `IFBenchCoT2StageProgram`;
-- model `gemini/gemini-3.5-flash-lite`;
-- 12 train, 12 validation, 12 test;
-- GEPA-MERGE bật, tối đa 5 lần thử merge;
-- hard cap 300 metric calls để tránh vòng lặp kéo dài khi prediction lỗi;
-- JSONAdapter để tránh lỗi parse delimiter đã gặp với ChatAdapter;
-- 1 thread, W&B tắt.
+Cấu hình mặc định:
+- IFBench với chương trình `IFBenchCoT2StageProgram` từ artifact chính thức;
+- Gemini `gemini-3.5-flash-lite`;
+- 3 train, 5 validation, 10 test;
+- tối đa 20 metric calls và 2 merge invocations;
+- 1 thread, JSONAdapter, giới hạn tốc độ request và retry lỗi tạm thời.
 
-Có thể giảm ngân sách khi kiểm tra:
-```bash
-python scripts/run_ifbench_gepa_merge_gemini.py --max-metric-calls 60
+## 4. Kết quả ở đâu?
+
+Mỗi lần chạy tạo thư mục riêng tại:
+
+```text
+results/
+└── ifbench_gepa_merge_quick_YYYYMMDD_HHMMSS/
+    ├── config.json
+    ├── summary.json
+    ├── run_log.log
+    ├── run_log_stderr.log
+    ├── metric_logs/
+    └── optimized_program/
 ```
 
-## 4. Kết quả
+File console được lưu cạnh thư mục kết quả với hậu tố `.console.log`. Kết quả được lưu ở thư mục gốc repo, không nằm trong `gepa-artifact/`. Các kết quả và artifact upstream đều được git-ignore để tránh đẩy file lớn lên GitHub.
 
-Mỗi lần chạy tạo thư mục riêng dưới `results/`, gồm `config.json`, `run_log.log`, `run_log_stderr.log`, `metric_logs/`, `optimized_program/` và `summary.json` nếu chạy đến bước đánh giá test.
+## 5. Phạm vi nghiên cứu
 
-## 5. Phạm vi
-
-Đây là pilot nhỏ dùng trực tiếp GEPA, IFBench program, feedback map và metric từ `gepa-ai/gepa-artifact`; không phải tái lập đầy đủ thí nghiệm trong paper. Không chạy Baseline/MIPROv2-Heavy, không dùng cache MIPROv2 và không dùng cấu hình metric-call budget gốc. Không so sánh trực tiếp điểm pilot với kết quả paper.
+Đây là bounded pilot dùng trực tiếp GEPA, IFBench program, feedback map và metric từ artifact chính thức. Nó **chưa** tái lập đầy đủ pipeline Baseline → MIPROv2-Heavy → GEPA-MERGE, chưa dùng cache MIPROv2 và không nên so sánh trực tiếp điểm pilot với kết quả paper.
