@@ -184,6 +184,119 @@ def install_gemini_rate_limiter(litellm, min_interval: float, max_transient_retr
     return stats
 
 
+
+import csv
+import shutil
+
+def _json_safe(value):
+    try:
+        json.dumps(value)
+        return value
+    except Exception:
+        if isinstance(value, dict):
+            return {str(k): _json_safe(v) for k, v in value.items()}
+        if isinstance(value, (list, tuple, set)):
+            return [_json_safe(v) for v in value]
+        return repr(value)
+
+
+def export_gepa_checkpoint(state, run_dir):
+    """Write a readable snapshot after every official GEPAState.save()."""
+    out = Path(run_dir)
+    candidates_dir = out / "candidates"
+    candidates_dir.mkdir(parents=True, exist_ok=True)
+    records = []
+    for idx, program in enumerate(state.program_candidates):
+        components = {}
+        try:
+            for name, predictor in program.named_predictors():
+                components[name] = {
+                    "instruction": getattr(predictor.signature, "instructions", ""),
+                    "signature": str(predictor.signature),
+                }
+        except Exception as exc:
+            components["_export_error"] = repr(exc)
+        record = {
+            "candidate_id": idx,
+            "candidate_name": f"candidate_{idx:04d}",
+            "parents": state.parent_program_for_candidate[idx],
+            "validation_score": state.program_full_scores_val_set[idx],
+            "validation_scores_per_example": state.prog_candidate_val_subscores[idx],
+            "train_score": state.program_full_scores[idx] if idx < len(state.program_full_scores) else None,
+            "tracked_score": state.per_program_tracked_scores[idx],
+            "discovered_at_metric_call": state.num_metric_calls_by_discovery[idx],
+            "is_best_validation": False,
+            "is_on_validation_pareto_front": any(idx in ids for ids in state.program_at_pareto_front_valset),
+            "components": components,
+        }
+        records.append(record)
+        (candidates_dir / f"candidate_{idx:04d}.json").write_text(
+            json.dumps(_json_safe(record), ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+
+    if records:
+        best_idx = max(range(len(records)), key=lambda i: state.program_full_scores_val_set[i])
+        records[best_idx]["is_best_validation"] = True
+        (candidates_dir / "candidate_history.json").write_text(
+            json.dumps(_json_safe(records), ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        with (candidates_dir / "candidate_scores.csv").open("w", newline="", encoding="utf-8") as f:
+            fields = ["candidate_id", "candidate_name", "parents", "validation_score",
+                      "train_score", "tracked_score", "discovered_at_metric_call",
+                      "is_best_validation", "is_on_validation_pareto_front"]
+            writer = csv.DictWriter(f, fieldnames=fields)
+            writer.writeheader()
+            for row in records:
+                writer.writerow({k: json.dumps(row[k]) if isinstance(row[k], (list, dict)) else row[k]
+                                 for k in fields})
+
+    trace = {
+        "iteration": state.i,
+        "total_metric_calls": state.total_num_evals,
+        "candidate_count": len(records),
+        "events": _json_safe(state.full_program_trace),
+    }
+    (out / "iteration_trace.json").write_text(
+        json.dumps(trace, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+
+def install_checkpoint_exporter(run_dir):
+    """Extend the upstream state saver without editing upstream GEPA source."""
+    from gepa_artifact.gepa.gepa_utils import GEPAState
+    original_save = GEPAState.save
+    def save_with_export(self, target_dir):
+        original_save(self, target_dir)
+        export_gepa_checkpoint(self, run_dir)
+    GEPAState.save = save_with_export
+
+
+def export_final_best_candidate(optimizer, run_dir):
+    state = optimizer.gepa_state
+    if state is None or not state.program_candidates:
+        raise RuntimeError("GEPA did not return a candidate pool.")
+    best_idx = max(range(len(state.program_candidates)),
+                   key=lambda i: state.program_full_scores_val_set[i])
+    best_program = state.program_candidates[best_idx]
+    best_dir = Path(run_dir) / "best_candidate"
+    if best_dir.exists():
+        shutil.rmtree(best_dir)
+    best_program.save(str(best_dir), save_program=True)
+    info = {
+        "selection_rule": "highest full validation-set aggregate score",
+        "best_candidate_id": best_idx,
+        "best_validation_score": state.program_full_scores_val_set[best_idx],
+        "validation_scores_per_example": state.prog_candidate_val_subscores[best_idx],
+        "parent_candidate_ids": state.parent_program_for_candidate[best_idx],
+        "candidate_pool_size": len(state.program_candidates),
+        "candidate_path": str(best_dir),
+    }
+    (Path(run_dir) / "best_candidate.json").write_text(
+        json.dumps(_json_safe(info), ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    return best_program, info
+
+
 def main():
     args = parse_args()
     if not (ARTIFACT / "gepa_artifact" / "gepa" / "gepa.py").is_file():
@@ -276,7 +389,9 @@ def main():
         "note": "Bounded pilot; not a full reproduction of MIPROv2 cache/budget orchestration.",
     }
     (run_dir / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
-    print("Starting bounded official GEPA-MERGE pilot")
+    install_checkpoint_exporter(run_dir)
+
+    print("Starting official GEPA-MERGE optimization with per-checkpoint candidate export")
     print(json.dumps(config, indent=2))
     print(f"Output directory: {run_dir}")
 
@@ -312,7 +427,8 @@ def main():
                 use_wandb=False,
                 add_format_failure_as_feedback=True,
             )
-            best_program = optimizer.compile(student=student, trainset=trainset, valset=valset)
+            optimizer.compile(student=student, trainset=trainset, valset=valset)
+            best_program, best_info = export_final_best_candidate(optimizer, run_dir)
 
             test_evaluator = dspy.Evaluate(
                 devset=testset,
@@ -336,6 +452,8 @@ def main():
 
             summary = {
                 **config,
+                "candidate_count": len(optimizer.gepa_state.program_candidates),
+                "best_candidate": best_info,
                 "test_score": test_score,
                 "test_scores": test_scores,
                 "model_usage": usage,
@@ -350,6 +468,8 @@ def main():
             logger.log("Model usage:", usage)
 
     print("\\nPILOT COMPLETED")
+    print(f"Candidates saved: {len(optimizer.gepa_state.program_candidates)}")
+    print(f"Best candidate: {best_info["best_candidate_id"]} (validation={best_info["best_validation_score"]})")
     print(f"Test score: {test_score}")
     print(f"Results: {run_dir}")
     print("Inspect run_log.log, run_log_stderr.log, metric_logs/, and summary.json.")
