@@ -36,8 +36,9 @@ def parse_args():
     p.add_argument("--max-tokens", type=int, default=2048)
     p.add_argument("--min-request-interval", type=float, default=6.0,
                    help="Minimum seconds between outbound synchronous LiteLLM requests.")
-    p.add_argument("--max-429-retries", type=int, default=4,
-                   help="Additional retries after HTTP 429 / Gemini quota errors.")
+    p.add_argument("--max-transient-retries", "--max-429-retries", dest="max_transient_retries",
+                   type=int, default=4,
+                   help="Additional retries for transient HTTP 429 and 5xx errors.")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--run-dir", default=None)
     return p.parse_args()
@@ -61,50 +62,126 @@ class RequestRateLimiter:
             self._last_request_started = time.monotonic()
 
 
-def is_rate_limit_error(exc: Exception) -> bool:
-    """Recognize LiteLLM/provider 429 and Gemini RESOURCE_EXHAUSTED errors."""
+def get_http_status(exc: Exception):
+    """Extract an HTTP status from common LiteLLM/provider exception shapes."""
     status = getattr(exc, "status_code", None)
     response = getattr(exc, "response", None)
     if status is None and response is not None:
         status = getattr(response, "status_code", None)
+    try:
+        return int(status) if status is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def is_retryable_error(exc: Exception) -> bool:
+    """Retry quota/rate-limit responses and transient server-side failures only."""
+    status = get_http_status(exc)
+    if status in {429, 500, 502, 503, 504}:
+        return True
 
     message = str(exc).lower()
+    error_name = exc.__class__.__name__.lower()
     return (
-        status == 429
-        or "resource_exhausted" in message
+        "resource_exhausted" in message
         or "rate_limit" in message
         or "rate limit" in message
         or "quota exceeded" in message
         or "requests per minute" in message
+        or "serviceunavailableerror" in error_name
+        or "internalservererror" in error_name
     )
 
 
-def install_gemini_rate_limiter(litellm, min_interval: float, max_429_retries: int):
-    """Rate-limit all synchronous LiteLLM chat-completion calls in this process."""
+class RequestStats:
+    """Thread-safe counters for outbound LiteLLM completion attempts."""
+    def __init__(self):
+        self._lock = threading.Lock()
+        self.attempts = 0
+        self.successes = 0
+        self.retries_by_status = {}
+        self.failures_by_status = {}
+
+    def record_attempt(self):
+        with self._lock:
+            self.attempts += 1
+
+    def record_success(self):
+        with self._lock:
+            self.successes += 1
+
+    def record_retry(self, status):
+        key = str(status if status is not None else "unknown")
+        with self._lock:
+            self.retries_by_status[key] = self.retries_by_status.get(key, 0) + 1
+
+    def record_failure(self, status):
+        key = str(status if status is not None else "unknown")
+        with self._lock:
+            self.failures_by_status[key] = self.failures_by_status.get(key, 0) + 1
+
+    def snapshot(self):
+        with self._lock:
+            return {
+                "attempts": self.attempts,
+                "successful_requests": self.successes,
+                "retries_by_status": dict(self.retries_by_status),
+                "terminal_failures_by_status": dict(self.failures_by_status),
+            }
+
+
+def retry_delay(exc: Exception, status, retry_number: int) -> float:
+    """Return bounded exponential backoff; honor Retry-After when available."""
+    response = getattr(exc, "response", None)
+    headers = getattr(response, "headers", None)
+    if headers is not None:
+        retry_after = headers.get("Retry-After")
+        if retry_after is not None:
+            try:
+                return min(120.0, max(1.0, float(retry_after)))
+            except (TypeError, ValueError):
+                pass
+
+    if status == 429 or status is None:
+        return min(60.0, 15.0 * retry_number)
+    return min(60.0, 10.0 * (2 ** (retry_number - 1)))
+
+
+def install_gemini_rate_limiter(litellm, min_interval: float, max_transient_retries: int):
+    """Rate-limit and retry transient synchronous LiteLLM completion calls."""
     original_completion = litellm.completion
     limiter = RequestRateLimiter(min_interval)
+    stats = RequestStats()
+    retries = max(0, max_transient_retries)
 
     def rate_limited_completion(*call_args, **call_kwargs):
-        retries = max(0, max_429_retries)
         for attempt in range(retries + 1):
             limiter.wait_turn()
+            stats.record_attempt()
             try:
-                return original_completion(*call_args, **call_kwargs)
+                result = original_completion(*call_args, **call_kwargs)
+                stats.record_success()
+                return result
             except Exception as exc:
-                if not is_rate_limit_error(exc) or attempt >= retries:
+                status = get_http_status(exc)
+                if not is_retryable_error(exc) or attempt >= retries:
+                    stats.record_failure(status)
                     raise
-                # Conservative backoff: 15s, 30s, 45s, ...; the next attempt
-                # also passes through the request-start limiter.
-                delay = 15.0 * (attempt + 1)
+
+                retry_number = attempt + 1
+                delay = retry_delay(exc, status, retry_number)
+                stats.record_retry(status)
+                label = f"HTTP {status}" if status is not None else exc.__class__.__name__
                 print(
-                    f"[rate-limit] Gemini returned 429/quota error; "
-                    f"retry {attempt + 1}/{retries} in {delay:.0f}s: {exc}",
+                    f"[retry] Gemini returned {label}; "
+                    f"retry {retry_number}/{retries} in {delay:.0f}s: {exc}",
                     file=sys.stderr,
                     flush=True,
                 )
                 time.sleep(delay)
 
     litellm.completion = rate_limited_completion
+    return stats
 
 
 def main():
@@ -131,10 +208,10 @@ def main():
     from gepa_artifact.utils.metric_logger import MetricWithLogger, CounterWithLock
 
     litellm.drop_params = True
-    install_gemini_rate_limiter(
+    request_stats = install_gemini_rate_limiter(
         litellm,
         min_interval=args.min_request_interval,
-        max_429_retries=args.max_429_retries,
+        max_transient_retries=args.max_transient_retries,
     )
     random.seed(args.seed)
 
@@ -182,7 +259,7 @@ def main():
         "model": args.model,
         "adapter": "JSONAdapter",
         "min_request_interval_seconds": args.min_request_interval,
-        "max_429_retries": args.max_429_retries,
+        "max_transient_retries": args.max_transient_retries,
         "seed": args.seed,
         "max_metric_calls": args.max_metric_calls,
         "use_merge": True,
@@ -258,6 +335,7 @@ def main():
                 "test_score": test_score,
                 "test_scores": test_scores,
                 "model_usage": usage,
+                "api_request_stats": request_stats.snapshot(),
                 "num_test_outputs": len(test_outputs),
                 "run_dir": str(run_dir),
             }
