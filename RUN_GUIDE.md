@@ -74,3 +74,74 @@ Console log được lưu cạnh thư mục kết quả với hậu tố `.conso
 ## 6. Phạm vi nghiên cứu
 
 Đây là bounded pilot dùng official GEPA, IFBench benchmark/program/feedback map/metric. Nó chưa tái lập đầy đủ pipeline Baseline → MIPROv2-Heavy → GEPA-MERGE, chưa dùng cache MIPROv2 và không nên so sánh trực tiếp điểm pilot với kết quả paper.
+
+## 7. Theo dõi từng candidate và chọn candidate tốt nhất
+
+Trong mỗi lần chạy, GEPA lưu checkpoint trạng thái và các candidate được chấp nhận. Runner bổ sung bản xuất dễ đọc, được cập nhật sau mỗi checkpoint:
+
+```text
+results/<run-id>/
+├── prog_candidates/             # DSPy program checkpoint của GEPA
+├── candidates/
+│   ├── candidate_0000.json       # Candidate gốc (seed)
+│   ├── candidate_0001.json       # Candidate được chấp nhận tiếp theo
+│   ├── candidate_history.json    # Bảng tổng hợp candidate
+│   └── candidate_scores.csv      # Điểm validation từng candidate
+├── iteration_trace.json          # Candidate cha, minibatch, điểm trước/sau, merge
+├── instruction_proposer_inpouts.jsonl # Raw output của LLM đề xuất instruction
+├── best_candidate/
+├── best_candidate.json
+├── summary.json
+└── metric_logs/
+```
+
+**Cách đọc điểm:** `validation_score` là điểm trung bình trên toàn bộ validation set. `new_subsample_score` trong iteration trace chỉ là điểm minibatch dùng để sàng lọc đề xuất, không được coi là điểm cuối của candidate. Chỉ candidate vượt qua bước minibatch và được thêm vào pool mới có full validation score. Đề xuất bị loại vẫn xuất hiện trong trace/log nhưng không phải candidate đã được chấp nhận.
+
+Khi kết thúc, runner chọn candidate có **full validation score cao nhất** trong pool, lưu chương trình DSPy hoàn chỉnh ở `best_candidate/`, ghi ID và điểm vào `best_candidate.json`, rồi mới đánh giá candidate đó trên held-out test set. Test set không được dùng để chọn candidate.
+
+## 8. Sơ đồ luồng tối ưu
+
+```text
+Candidate pool / Pareto front
+          |
+          v
+Select parent candidate
+          |
+          v
+Select predictor + training minibatch
+          |
+          v
+Run program and collect traces / IFBench feedback
+          |
+          v
+Gemini reflection proposes new instruction
+          |
+          v
+Build proposed candidate
+          |
+          v
+Evaluate on same minibatch
+       /       \
+   worse       better
+    |             |
+ Reject       Full validation evaluation
+                  |
+                  v
+          Add candidate to pool
+          Update per-example Pareto front
+                  |
+                  v
+          Schedule system-aware merge
+          between complementary candidates
+                  |
+                  v
+          Continue until metric-call budget
+                  |
+                  v
+ Select highest full-validation-score candidate
+                  |
+                  v
+       Final held-out test evaluation
+```
+
+Đây là luồng của implementation GEPA-MERGE đang được gọi trong artifact, không phải một pipeline MIPROv2 → GEPA-MERGE. Các proposal bị loại ở minibatch không có full-validation score.
