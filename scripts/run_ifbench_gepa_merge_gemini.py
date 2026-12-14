@@ -41,6 +41,10 @@ def parse_args():
                    help="Additional retries for transient HTTP 429 and 5xx errors.")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--run-dir", default=None)
+    p.add_argument("--resume", action="store_true",
+                   help="Resume GEPA optimization from gepa_state.bin in --run-dir.")
+    p.add_argument("--stop-on-quota", action="store_true",
+                   help="Exit safely after quota/rate-limit retries are exhausted.")
     return p.parse_args()
 
 
@@ -147,7 +151,12 @@ def retry_delay(exc: Exception, status, retry_number: int) -> float:
     return min(60.0, 10.0 * (2 ** (retry_number - 1)))
 
 
-def install_gemini_rate_limiter(litellm, min_interval: float, max_transient_retries: int):
+class DailyQuotaExhausted(BaseException):
+    """Stop the process without GEPA's broad Exception handler swallowing HTTP 429."""
+
+
+def install_gemini_rate_limiter(litellm, min_interval: float, max_transient_retries: int,
+                                stop_on_quota: bool = False):
     """Rate-limit and retry transient synchronous LiteLLM completion calls."""
     original_completion = litellm.completion
     limiter = RequestRateLimiter(min_interval)
@@ -166,6 +175,13 @@ def install_gemini_rate_limiter(litellm, min_interval: float, max_transient_retr
                 status = get_http_status(exc)
                 if not is_retryable_error(exc) or attempt >= retries:
                     stats.record_failure(status)
+                    message = str(exc).lower()
+                    quota_like = status == 429 or "quota" in message or "resource_exhausted" in message
+                    if stop_on_quota and quota_like:
+                        raise DailyQuotaExhausted(
+                            "Gemini quota/rate limit exhausted after configured retries. "
+                            "The last completed GEPA checkpoint is preserved; resume later."
+                        ) from exc
                     raise
 
                 retry_number = attempt + 1
@@ -317,6 +333,7 @@ def main():
     import litellm
     from gepa_artifact.benchmarks.IFBench import benchmark as ifbench_metas
     from gepa_artifact.gepa.gepa import GEPA
+    from gepa_artifact.gepa.gepa_utils import GEPAState
     from gepa_artifact.utils.capture_stream_logger import Logger
     from gepa_artifact.utils.metric_logger import MetricWithLogger, CounterWithLock
 
@@ -325,6 +342,7 @@ def main():
         litellm,
         min_interval=args.min_request_interval,
         max_transient_retries=args.max_transient_retries,
+        stop_on_quota=args.stop_on_quota,
     )
     random.seed(args.seed)
 
@@ -360,6 +378,13 @@ def main():
         run_dir = ROOT / run_dir
     run_dir = run_dir.resolve()
     run_dir.mkdir(parents=True, exist_ok=True)
+    state_file = run_dir / "gepa_state.bin"
+    if args.resume and not state_file.is_file():
+        raise SystemExit(f"--resume requested but checkpoint not found: {state_file}")
+    if not args.resume and state_file.exists():
+        raise SystemExit(
+            f"Checkpoint already exists in {run_dir}. Use --resume or choose a new --run-dir."
+        )
 
     student = copy.deepcopy(meta.program[0])
     feedback_map = meta.feedback_fn_maps[0]
@@ -379,6 +404,8 @@ def main():
         "max_transient_retries": args.max_transient_retries,
         "seed": args.seed,
         "max_metric_calls": args.max_metric_calls,
+        "resume": args.resume,
+        "stop_on_quota": args.stop_on_quota,
         "use_merge": True,
         "max_merge_invocations": args.max_merge_invocations,
         "set_for_merge_minibatch": "val",
@@ -427,7 +454,25 @@ def main():
                 use_wandb=False,
                 add_format_failure_as_feedback=True,
             )
-            optimizer.compile(student=student, trainset=trainset, valset=valset)
+            if args.resume:
+                state = GEPAState.load(str(run_dir))
+                # DSPy program serialization does not persist the live LM client.
+                for candidate in state.program_candidates:
+                    candidate.set_lm(lm)
+                logger.log(f"Resuming from checkpoint: iteration={state.i}, "
+                           f"metric_evals={state.total_num_evals}, "
+                           f"candidates={len(state.program_candidates)}")
+            else:
+                state = None
+
+            # GEPA.compile() does not expose gepa_state_to_use in this artifact.
+            # Call the underlying public-ish optimizer method with the restored state.
+            optimizer.gepa(
+                base_dspy_program=student,
+                trainset=trainset,
+                valset=valset,
+                gepa_state_to_use=state,
+            )
             best_program, best_info = export_final_best_candidate(optimizer, run_dir)
 
             test_evaluator = dspy.Evaluate(
