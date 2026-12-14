@@ -28,9 +28,9 @@ def parse_args():
     p.add_argument("--model", default="gemini/gemini-3.5-flash-lite")
     p.add_argument("--max-metric-calls", type=int, default=120,
                    help="Hard budget; prevents endless invalid-prediction loops.")
-    p.add_argument("--train-size", type=int, default=12)
-    p.add_argument("--val-size", type=int, default=12)
-    p.add_argument("--test-size", type=int, default=12)
+    p.add_argument("--train-size", type=int, default=8)
+    p.add_argument("--val-size", type=int, default=5)
+    p.add_argument("--test-size", type=int, default=5)
     p.add_argument("--max-merge-invocations", type=int, default=5)
     p.add_argument("--num-threads", type=int, default=1)
     p.add_argument("--max-tokens", type=int, default=2048)
