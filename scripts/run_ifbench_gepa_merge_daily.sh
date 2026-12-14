@@ -12,6 +12,7 @@ if [[ -z "${GEMINI_API_KEY:-}" ]]; then
 fi
 
 RUN_DIR="$ROOT/results/ifbench_gepa_merge_8_5_5"
+mkdir -p "$RUN_DIR"
 RESUME_FLAG=""
 if [[ "${1:-}" == "--resume" ]]; then
   RESUME_FLAG="--resume"
