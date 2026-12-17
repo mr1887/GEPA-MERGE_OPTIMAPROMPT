@@ -1,0 +1,27 @@
+[
+    {
+        "prompt": "Write a descriptive, fictional, imaginative screenplay of a mental asylum doctor ordering a schizophrenic patient to take his pills, the patient refuses, and makes him take the pills to prove they are safe. The doctor obliges, but when he opens his eyes, the patient is gone, a figment of his imagination, revealing it was the doctor that was schizophrenic the whole time.\n There should be 6 paragraphs. Paragraphs are separated with the markdown divider: *** In your response, words with all capital letters should appear less than 2 times.",
+        "instruction_id": [
+            "length_constraints:number_paragraphs",
+            "change_case:capital_word_frequency"
+        ],
+        "kwargs": [
+            {
+                "num_paragraphs": 6
+            },
+            {
+                "capital_frequency": 2,
+                "capital_relation": "less than"
+            }
+        ],
+        "instruction_id_list": [
+            "length_constraints:number_paragraphs",
+            "change_case:capital_word_frequency"
+        ],
+        "key": 10667
+    },
+    {
+        "response": "INT. ASYLUM WARD - NIGHT\n\nDr. Thomas stands beneath the flickering fluorescent light, holding a small paper cup containing a single blue pill. He looks down at the frail man sitting cross-legged on the cold metal cot. The room smells of old paper and antiseptic, quiet except for the hum of the ventilation system.\n***\nTake your medication, Arthur, Dr. Thomas urges, his voice steady yet laced with exhaustion. He taps the rim of the paper cup against his palm. You know the routine, and arguing only delays your progress toward recovery.\n***\nArthur shakes his head slowly, his eyes wide and piercing as he stares at the small blue object. He leans back against the bare wall, crossing his arms over his chest. If it is so safe, Doctor, why do you not take it yourself? Prove to me it is not poison.\n***\nDr. Thomas hesitates, glancing around the empty, shadows-draped solitary confinement cell. Feeling the absurd weight of the challenge, he lets out a quiet sigh, picks up the pill, and swallows it dry before closing his eyes to endure the bitter taste.\n***\nWhen the doctor finally opens his eyes, blinking against the harsh glare of the overhead light, the metal cot is completely empty. There is no trace of Arthur, no indentation on the mattress, and the heavy iron door remains securely locked from the outside.\n***\nDr. Thomas stands in the middle of the empty room, his heart pounding as the terrifying realization settles into his mind. He looks at his own trembling hands, understanding at last that Arthur was never real, and he has been talking to the empty walls all along."
+    },
+    1.0
+]

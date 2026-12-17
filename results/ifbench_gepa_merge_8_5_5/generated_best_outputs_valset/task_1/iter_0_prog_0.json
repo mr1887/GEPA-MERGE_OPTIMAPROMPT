@@ -1,0 +1,27 @@
+[
+    {
+        "prompt": "Write a descriptive, fictional, imaginative screenplay of a mental asylum doctor ordering a schizophrenic patient to take his pills, the patient refuses, and makes him take the pills to prove they are safe. The doctor obliges, but when he opens his eyes, the patient is gone, a figment of his imagination, revealing it was the doctor that was schizophrenic the whole time.\n There should be 6 paragraphs. Paragraphs are separated with the markdown divider: *** In your response, words with all capital letters should appear less than 2 times.",
+        "instruction_id": [
+            "length_constraints:number_paragraphs",
+            "change_case:capital_word_frequency"
+        ],
+        "kwargs": [
+            {
+                "num_paragraphs": 6
+            },
+            {
+                "capital_frequency": 2,
+                "capital_relation": "less than"
+            }
+        ],
+        "instruction_id_list": [
+            "length_constraints:number_paragraphs",
+            "change_case:capital_word_frequency"
+        ],
+        "key": 10667
+    },
+    {
+        "response": "EXT. ASYLUM WARD - NIGHT***Dr. Alistair stood before the empty chair, holding a small paper cup containing a single white pill. He looked at the quiet corner where Arthur always sat, staring intently into the dark shadows. Alistair held out the cup with a trembling hand, urging the silent figure to take the medication before the night shift ended.***Arthur remained motionless, his eyes locked onto the doctor with a mixture of suspicion and profound sadness. He slowly shook his head, refusing the offering, and whispered that the doctor should prove their safety first. Alistair sighed deeply, knowing the rules, and decided to swallow the pill himself to ease the patient's restless mind.***Dr. Alistair placed the tiny pill on his tongue, washed it down with a sip of water from a nearby glass, and closed his eyes. He waited a moment for the bitter taste to fade, expecting to hear Arthur's sigh of relief when he opened them again.***When Alistair blinked his eyes open, the corner of the room was completely vacant, stripped of any sign that anyone had ever sat there. The chair was dusty, and the medical chart on the small desk bore only Alistair's own handwriting from years ago.***A chilling realization washed over the doctor as he looked at the reflection in the cold windowpane, seeing only himself in the empty ward. The pills rattled softly in the cup, reminding him of the truth he had hidden from his own fractured mind."
+    },
+    0.5
+]

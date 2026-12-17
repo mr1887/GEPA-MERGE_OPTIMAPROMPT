@@ -1,0 +1,21 @@
+[
+    {
+        "prompt": "Construct a function to sort a list in ascending order without using the sort() method. First repeat the request word for word without change, then give your answer (1. do not say any words or characters before repeating the request; 2. the request you need to repeat does not include this sentence)",
+        "instruction_id": [
+            "combination:repeat_prompt"
+        ],
+        "kwargs": [
+            {
+                "prompt_to_repeat": "Construct a function to sort a list in ascending order without using the sort() method."
+            }
+        ],
+        "instruction_id_list": [
+            "combination:repeat_prompt"
+        ],
+        "key": 15060
+    },
+    {
+        "response": "Construct a function to sort a list in ascending order without using the sort() method. Here is a Python implementation using the bubble sort algorithm: def sort_list(lst): n = len(lst); for i in range(n): for j in range(0, n - i - 1): if lst[j] > lst[j + 1]: lst[j], lst[j + 1] = lst[j + 1], lst[j]; return lst"
+    },
+    1.0
+]

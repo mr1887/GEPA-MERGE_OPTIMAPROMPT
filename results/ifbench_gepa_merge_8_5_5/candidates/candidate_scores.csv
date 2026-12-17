@@ -1,0 +1,10 @@
+candidate_id,candidate_name,parents,validation_score,train_score,tracked_score,discovered_at_metric_call,is_best_validation,is_on_validation_pareto_front
+0,candidate_0000,[null],90.0,,90.0,0,True,True
+1,candidate_0001,[0],70.0,,70.0,11,False,True
+2,candidate_0002,[0],70.0,,70.0,22,False,True
+3,candidate_0003,[0],90.0,,90.0,33,False,True
+4,candidate_0004,[3],70.0,,70.0,44,False,True
+5,candidate_0005,[3],60.0,,60.0,55,False,True
+6,candidate_0006,[3],60.0,,60.0,72,False,True
+7,candidate_0007,[3],70.0,,70.0,83,False,True
+8,candidate_0008,[3],80.0,,80.0,106,False,True

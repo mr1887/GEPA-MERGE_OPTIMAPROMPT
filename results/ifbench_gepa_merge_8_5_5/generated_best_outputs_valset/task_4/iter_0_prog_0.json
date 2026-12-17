@@ -1,0 +1,21 @@
+[
+    {
+        "prompt": "What purpose does the liver serve in a human First repeat the request word for word without change, then give your answer (1. do not say any words or characters before repeating the request; 2. the request you need to repeat does not include this sentence)",
+        "instruction_id": [
+            "combination:repeat_prompt"
+        ],
+        "kwargs": [
+            {
+                "prompt_to_repeat": "What purpose does the liver serve in a human"
+            }
+        ],
+        "instruction_id_list": [
+            "combination:repeat_prompt"
+        ],
+        "key": 14358
+    },
+    {
+        "response": "What purpose does the liver serve in a human The liver serves many crucial functions, including filtering toxins from the blood, regulating blood sugar levels, producing bile to help digest fats, storing vitamins and minerals, and processing nutrients absorbed from the digestive tract."
+    },
+    1.0
+]

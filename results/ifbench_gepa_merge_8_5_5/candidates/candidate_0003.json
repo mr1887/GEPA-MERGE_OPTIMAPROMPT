@@ -1,0 +1,30 @@
+{
+  "candidate_id": 3,
+  "candidate_name": "candidate_0003",
+  "parents": [
+    0
+  ],
+  "validation_score": 90.0,
+  "validation_scores_per_example": [
+    1.0,
+    0.5,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "train_score": null,
+  "tracked_score": 90.0,
+  "discovered_at_metric_call": 33,
+  "is_best_validation": false,
+  "is_on_validation_pareto_front": true,
+  "components": {
+    "generate_response_module.predict": {
+      "instruction": "Respond to the user's query while strictly adhering to any explicit constraints, negative constraints (e.g., word count limits, minimum or maximum occurrences of specific words), or structural requirements (e.g., sentence count limits) specified in the prompt. Ensure all conditions are precisely met in the generated response.",
+      "signature": "StringSignature(query -> reasoning, response\n    instructions=\"Respond to the user's query while strictly adhering to any explicit constraints, negative constraints (e.g., word count limits, minimum or maximum occurrences of specific words), or structural requirements (e.g., sentence count limits) specified in the prompt. Ensure all conditions are precisely met in the generated response.\"\n    query = Field(annotation=str required=True json_schema_extra={'__dspy_field_type': 'input', 'prefix': 'Query:', 'desc': '${query}'})\n    reasoning = Field(annotation=str required=True json_schema_extra={'prefix': \"Reasoning: Let's think step by step in order to\", 'desc': '${reasoning}', '__dspy_field_type': 'output'})\n    response = Field(annotation=str required=True json_schema_extra={'__dspy_field_type': 'output', 'prefix': 'Response:', 'desc': '${response}'})\n)"
+    },
+    "ensure_correct_response_module.predict": {
+      "instruction": "Ensure the response is correct and adheres to the given constraints. Your response will be used as the final response.",
+      "signature": "StringSignature(query, response -> reasoning, final_response\n    instructions='Ensure the response is correct and adheres to the given constraints. Your response will be used as the final response.'\n    query = Field(annotation=str required=True json_schema_extra={'__dspy_field_type': 'input', 'prefix': 'Query:', 'desc': '${query}'})\n    response = Field(annotation=str required=True json_schema_extra={'__dspy_field_type': 'input', 'prefix': 'Response:', 'desc': '${response}'})\n    reasoning = Field(annotation=str required=True json_schema_extra={'prefix': \"Reasoning: Let's think step by step in order to\", 'desc': '${reasoning}', '__dspy_field_type': 'output'})\n    final_response = Field(annotation=str required=True json_schema_extra={'__dspy_field_type': 'output', 'prefix': 'Final Response:', 'desc': '${final_response}'})\n)"
+    }
+  }
+}

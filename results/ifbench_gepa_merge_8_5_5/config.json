@@ -1,0 +1,22 @@
+{
+  "benchmark": "IFBench",
+  "program": "IFBenchCoT2StageProgram",
+  "optimizer": "GEPA-MERGE",
+  "optimizer_source": "gepa-ai/gepa-artifact (official checkout)",
+  "model": "gemini/gemini-3.5-flash-lite",
+  "adapter": "JSONAdapter",
+  "min_request_interval_seconds": 6.0,
+  "max_transient_retries": 4,
+  "seed": 0,
+  "max_metric_calls": 120,
+  "resume": true,
+  "stop_on_quota": true,
+  "use_merge": true,
+  "max_merge_invocations": 2,
+  "set_for_merge_minibatch": "val",
+  "track_scores_on": "val",
+  "train_size": 8,
+  "validation_size": 5,
+  "test_size": 5,
+  "note": "Bounded pilot; not a full reproduction of MIPROv2 cache/budget orchestration."
+}
